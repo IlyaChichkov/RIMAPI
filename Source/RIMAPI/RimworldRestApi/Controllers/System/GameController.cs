@@ -202,9 +202,15 @@ namespace RIMAPI.Controllers
         }
 
         [Post("/api/v1/game/save")]
+        [EndpointMetadata("Save the current game; with wait_for_write, answer once the file is written")]
         public async Task GameSave(RimApiContext context)
         {
             var body = await context.Request.ReadBodyAsync<GameSaveRequestDto>();
+            if (body != null && body.WaitForWrite)
+            {
+                await context.SendJsonResponse(await _gameStateService.GameSaveAndWait(body));
+                return;
+            }
             var result = _gameStateService.GameSave(body);
             await context.SendJsonResponse(result);
         }

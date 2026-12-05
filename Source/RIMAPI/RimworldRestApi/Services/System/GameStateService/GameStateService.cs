@@ -1,4 +1,6 @@
 using System;
+using System.IO;
+using System.Threading.Tasks;
 using RIMAPI.Core;
 using RIMAPI.Helpers;
 using RIMAPI.Models;
@@ -9,6 +11,8 @@ namespace RIMAPI.Services
 {
     public class GameStateService : IGameStateService
     {
+        private static readonly TimeSpan SaveWaitTimeout = TimeSpan.FromSeconds(120);
+
         public ApiResult<GameStateDto> GetGameState()
         {
             try
@@ -51,19 +55,8 @@ namespace RIMAPI.Services
         {
             try
             {
-                if (body == null) return ApiResult.ValidationFail("request body is required");
-                if (Current.Game == null) return ApiResult.Fail("No active game is currently running.");
-                if (GameDataSaveLoader.SavingIsTemporarilyDisabled) return ApiResult.Fail("Saving is temporarily disabled.");
-
-                bool permadeath = Current.Game.Info.permadeathMode;
-                if (!permadeath && string.IsNullOrWhiteSpace(body.FileName))
-                    return ApiResult.ValidationFail("file_name is required");
-
-                string saveName = permadeath
-                    ? Current.Game.Info.permadeathModeUniqueName
-                    : GenFile.SanitizedFileName(body.FileName);
-
-                if (string.IsNullOrWhiteSpace(saveName)) return ApiResult.ValidationFail("file_name is required");
+                var invalid = ValidateSave(body, out string saveName);
+                if (invalid != null) return invalid;
 
                 LongEventHandler.ExecuteWhenFinished(() =>
                 {
@@ -77,6 +70,78 @@ namespace RIMAPI.Services
             {
                 return ApiResult.Fail($"Failed to initialize game save: {ex.Message}");
             }
+        }
+
+        public Task<ApiResult<GameSaveResultDto>> GameSaveAndWait(GameSaveRequestDto body)
+        {
+            var completion = new TaskCompletionSource<ApiResult<GameSaveResultDto>>();
+            try
+            {
+                var invalid = ValidateSave(body, out string saveName);
+                if (invalid != null)
+                {
+                    completion.SetResult(ApiResult<GameSaveResultDto>.Fail(invalid.Errors[0]));
+                    return completion.Task;
+                }
+
+                string path = GenFilePaths.FilePathForSavedGame(saveName);
+                // The queued event waits behind any earlier long event and never runs if one is stuck;
+                // whichever result comes first answers the request, and the save itself is not cancelled.
+                Task.Delay(SaveWaitTimeout).ContinueWith(_ => completion.TrySetResult(
+                    ApiResult<GameSaveResultDto>.Fail(
+                        $"Timed out after {SaveWaitTimeout.TotalSeconds:0} s waiting for the save to run; it may still complete.")));
+                LongEventHandler.ExecuteWhenFinished(() =>
+                {
+                    LongEventHandler.QueueLongEvent(() =>
+                    {
+                        try
+                        {
+                            var before = File.Exists(path) ? File.GetLastWriteTimeUtc(path) : DateTime.MinValue;
+                            // Vanilla logs and swallows save exceptions, so the rewritten file is the only evidence.
+                            GameDataSaveLoader.SaveGame(saveName);
+                            var file = new FileInfo(path);
+                            completion.TrySetResult(file.Exists && file.Length > 0 && file.LastWriteTimeUtc != before
+                                ? ApiResult<GameSaveResultDto>.Ok(new GameSaveResultDto
+                                {
+                                    FileName = saveName,
+                                    Path = path,
+                                    Bytes = file.Length,
+                                    Tick = Find.TickManager.TicksGame,
+                                })
+                                : ApiResult<GameSaveResultDto>.Fail("The game did not write the save; see the game log."));
+                        }
+                        catch (Exception ex)
+                        {
+                            completion.TrySetResult(ApiResult<GameSaveResultDto>.Fail($"Failed to save game: {ex.Message}"));
+                        }
+                    }, "SavingLongEvent", false, null);
+                    Messages.Message("Game saved as: " + saveName, MessageTypeDefOf.SilentInput);
+                });
+            }
+            catch (Exception ex)
+            {
+                completion.TrySetResult(ApiResult<GameSaveResultDto>.Fail($"Failed to initialize game save: {ex.Message}"));
+            }
+            return completion.Task;
+        }
+
+        private static ApiResult ValidateSave(GameSaveRequestDto body, out string saveName)
+        {
+            saveName = null;
+            if (body == null) return ApiResult.ValidationFail("request body is required");
+            if (Current.Game == null) return ApiResult.Fail("No active game is currently running.");
+            if (GameDataSaveLoader.SavingIsTemporarilyDisabled) return ApiResult.Fail("Saving is temporarily disabled.");
+
+            bool permadeath = Current.Game.Info.permadeathMode;
+            if (!permadeath && string.IsNullOrWhiteSpace(body.FileName))
+                return ApiResult.ValidationFail("file_name is required");
+
+            saveName = permadeath
+                ? Current.Game.Info.permadeathModeUniqueName
+                : GenFile.SanitizedFileName(body.FileName);
+
+            if (string.IsNullOrWhiteSpace(saveName)) return ApiResult.ValidationFail("file_name is required");
+            return null;
         }
 
         public ApiResult GameLoad(GameLoadRequestDto body)

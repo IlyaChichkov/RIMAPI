@@ -669,25 +669,51 @@ desc: This controller handles the general game functions.
     ```
   method: POST
 /api/v1/game/save:
-  desc: Saves the current game state to a file with the specified name.
+  desc: |-
+    Saves the current game as `file_name` in the save folder. In permadeath
+    games the game's own save name is used and `file_name` is ignored.
+
+    By default the save is queued and the endpoint answers at once, before the
+    file is written. With `wait_for_write: true` it answers only after the save
+    has run: `success: true` with the file's `path`, size in `bytes` and the game
+    `tick` once the file has been rewritten, or `success: false` when the game
+    did not write it (the reason is in the game log). If the save has not run
+    within 120 seconds, for example because an earlier long event is stuck, the request
+    fails with a timeout; the queued save is not cancelled and may still complete.
   curl: |-
     **Example:**
     ```bash
     curl --request POST \
-    --url "http://localhost:8765/api/v1/game/save?name=MyApiSave"
+    --url 'http://localhost:8765/api/v1/game/save' \
+    --header 'Content-Type: application/json' \
+    --data '{"file_name": "MyApiSave", "wait_for_write": true}'
     ```
-  request: ''
+  request: |-
+    **Request:**
+    ```json
+    {
+        "file_name": "MyApiSave",
+        "wait_for_write": true
+    }
+    ```
   response: |-
-    **Response:**
+    **Response** (with `wait_for_write`; without it, `data` is omitted):
     ```json
     {
         "success": true,
+        "data": {
+            "file_name": "MyApiSave",
+            "path": "/Users/me/Library/Application Support/RimWorld/Saves/MyApiSave.rws",
+            "bytes": 2483201,
+            "tick": 182340
+        },
         "errors": [],
         "warnings": [],
-        "timestamp": "2025-12-20T10:00:00.000Z"
+        "timestamp": "2026-12-06T12:00:00.0000000Z"
     }
     ```
   method: POST
+  csharp_method: GameSave
 /api/v1/game/load:
   desc: Try to loads a game state from a save file with the specified name.
   curl: |-

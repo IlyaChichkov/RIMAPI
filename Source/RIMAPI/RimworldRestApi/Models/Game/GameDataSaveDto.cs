@@ -10,5 +10,14 @@ namespace RIMAPI.Models
     public class GameSaveRequestDto
     {
         public string FileName { get; set; }
+        public bool WaitForWrite { get; set; }
+    }
+
+    public class GameSaveResultDto
+    {
+        public string FileName { get; set; }
+        public string Path { get; set; }
+        public long Bytes { get; set; }
+        public int Tick { get; set; }
     }
 }
