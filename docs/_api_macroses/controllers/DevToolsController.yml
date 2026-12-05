@@ -200,3 +200,87 @@ desc: |-
     ```
   method: GET
   csharp_method: GetEndpoints
+/api/v1/dev/debug-actions:
+  desc: |-
+    Lists the debug actions (methods marked with RimWorld's
+    `LudeonTK.DebugActionAttribute`) declared by the game and every loaded mod.
+    The optional `filter` query parameter keeps actions whose name, category,
+    assembly, type, signature or id contains it, ignoring case.
+
+    Each action's `id` is derived from its assembly and method signature, so it
+    stays the same across game restarts. Actions that take parameters, return a
+    value or need an instance have `is_runnable: false`; they are listed but
+    cannot be run through the API.
+  curl: |-
+    **Example:**
+    ```bash
+    curl --request GET \
+    --url 'http://localhost:8765/api/v1/dev/debug-actions?filter=Multiplayer'
+    ```
+  request: ''
+  response: |-
+    **Response:**
+    ```json
+    {
+        "success": true,
+        "data": {
+            "count": 1,
+            "filter": "Multiplayer",
+            "actions": [
+                {
+                    "id": "TXVsdGlwbGF5ZXJMaXZlVGVzdHN8TXVsdGlwbGF5ZXIuTGl2ZVRlc3RzLkFjdGlvbnMuSG9zdCgp",
+                    "name": "Live: host",
+                    "category": "Multiplayer live tests",
+                    "assembly": "MultiplayerLiveTests",
+                    "declaring_type": "Multiplayer.LiveTests.Actions",
+                    "signature": "Multiplayer.LiveTests.Actions.Host()",
+                    "is_runnable": true
+                }
+            ]
+        },
+        "errors": [],
+        "warnings": [],
+        "timestamp": "2026-12-06T12:00:00.0000000Z"
+    }
+    ```
+  method: GET
+  csharp_method: GetDebugActions
+/api/v1/dev/debug-actions/run:
+  desc: |-
+    Runs one listed debug action, identified by the `id` query parameter, on the
+    game thread. Only actions with `is_runnable: true` can be run. The action
+    has the behaviour and side effects its mod defines.
+
+    Errors: a missing `id` or an action that is not runnable answers `400`, an
+    unknown `id` answers `404`, and an action that throws answers `500` with the
+    exception message (the full exception is written to the game log).
+  curl: |-
+    **Example:**
+    ```bash
+    curl --request POST \
+    --url 'http://localhost:8765/api/v1/dev/debug-actions/run?id=TXVsdGlwbGF5ZXJMaXZlVGVzdHN8TXVsdGlwbGF5ZXIuTGl2ZVRlc3RzLkFjdGlvbnMuSG9zdCgp' \
+    --header 'Content-Type: application/json' \
+    --data '{}'
+    ```
+  request: ''
+  response: |-
+    **Response:**
+    ```json
+    {
+        "success": true,
+        "data": {
+            "id": "TXVsdGlwbGF5ZXJMaXZlVGVzdHN8TXVsdGlwbGF5ZXIuTGl2ZVRlc3RzLkFjdGlvbnMuSG9zdCgp",
+            "name": "Live: host",
+            "category": "Multiplayer live tests",
+            "assembly": "MultiplayerLiveTests",
+            "declaring_type": "Multiplayer.LiveTests.Actions",
+            "signature": "Multiplayer.LiveTests.Actions.Host()",
+            "is_runnable": true
+        },
+        "errors": [],
+        "warnings": [],
+        "timestamp": "2026-12-06T12:00:00.0000000Z"
+    }
+    ```
+  method: POST
+  csharp_method: PostRunDebugAction

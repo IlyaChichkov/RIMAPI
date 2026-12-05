@@ -669,25 +669,52 @@ desc: Этот контроллер обрабатывает общие игро
     ```
   method: POST
 /api/v1/game/save:
-  desc: Сохраняет текущее состояние игры в файл с указанным именем.
+  desc: |-
+    Сохраняет текущую игру под именем `file_name` в папку сохранений. В режиме
+    «одна жизнь» используется собственное имя сохранения игры, а `file_name`
+    игнорируется.
+
+    По умолчанию сохранение ставится в очередь, и ответ приходит сразу, до записи
+    файла. С `wait_for_write: true` ответ приходит только после сохранения:
+    `success: true` с путём к файлу `path`, размером в `bytes` и игровым `tick`,
+    когда файл перезаписан, или `success: false`, если игра его не записала
+    (причина в логе игры). Если сохранение не выполнилось за 120 секунд,
+    например потому что завис предыдущий long event, запрос завершается ошибкой
+    таймаута; сохранение из очереди не отменяется и может ещё выполниться.
   curl: |-
     **Example:**
     ```bash
     curl --request POST \
-    --url "http://localhost:8765/api/v1/game/save?name=MyApiSave"
+    --url 'http://localhost:8765/api/v1/game/save' \
+    --header 'Content-Type: application/json' \
+    --data '{"file_name": "MyApiSave", "wait_for_write": true}'
     ```
-  request: ''
+  request: |-
+    **Request:**
+    ```json
+    {
+        "file_name": "MyApiSave",
+        "wait_for_write": true
+    }
+    ```
   response: |-
-    **Response:**
+    **Response** (with `wait_for_write`; without it, `data` is omitted):
     ```json
     {
         "success": true,
+        "data": {
+            "file_name": "MyApiSave",
+            "path": "/Users/me/Library/Application Support/RimWorld/Saves/MyApiSave.rws",
+            "bytes": 2483201,
+            "tick": 182340
+        },
         "errors": [],
         "warnings": [],
-        "timestamp": "2025-12-20T10:00:00.000Z"
+        "timestamp": "2026-12-06T12:00:00.0000000Z"
     }
     ```
   method: POST
+  csharp_method: GameSave
 /api/v1/game/load:
   desc: Пытается загрузить состояние игры из файла сохранения с указанным именем.
   curl: |-

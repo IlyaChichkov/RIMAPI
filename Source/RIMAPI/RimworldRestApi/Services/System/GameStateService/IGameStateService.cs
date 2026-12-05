@@ -1,3 +1,4 @@
+using System.Threading.Tasks;
 using RIMAPI.Core;
 using RIMAPI.Models;
 
@@ -8,6 +9,7 @@ namespace RIMAPI.Services
         ApiResult<GameStateDto> GetGameState();
         ApiResult SetGameSpeed(int speed);
         ApiResult GameSave(GameSaveRequestDto body);
+        Task<ApiResult<GameSaveResultDto>> GameSaveAndWait(GameSaveRequestDto body);
         ApiResult GameLoad(GameLoadRequestDto body);
         ApiResult GameDevQuickStart();
         ApiResult GoToMainMenu();
