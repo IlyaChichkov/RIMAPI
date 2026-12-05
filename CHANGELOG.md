@@ -6,6 +6,7 @@
 - **Confirmed Saves:** `POST /api/v1/game/save` accepts an optional `wait_for_write` field. When it is `true`, the endpoint answers once the save has run, with the file's `path`, `bytes` and game `tick`, or fails when the game did not write the file. It stops waiting after 120 seconds and answers with a timeout error; the queued save is not cancelled. Without it the endpoint behaves as before. *(by @romangr)*
 
 ### Fixed
+- **Query Parameters on RimWorld 1.7:** Query values are now URL-decoded on 1.7 as they are on 1.5/1.6. The Watson transport passed them on still percent-encoded, so a value with a space or other escaped character, such as `?filter=Live%3A%20host`, did not match. *(by @romangr)*
 - **Save Endpoint Docs:** The `POST /api/v1/game/save` example now sends `file_name` in the JSON body; the endpoint never read a `name` query parameter. *(by @romangr)*
 
 ## v1.12.0 - 2026-11-04
