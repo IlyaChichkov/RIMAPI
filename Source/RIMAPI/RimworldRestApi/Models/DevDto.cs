@@ -33,4 +33,22 @@ namespace RIMAPI.Models
     {
         public List<EndpointDto> Endpoints { get; set; }
     }
+
+    public class DebugActionDto
+    {
+        public string Id { get; set; }
+        public string Name { get; set; }
+        public string Category { get; set; }
+        public string Assembly { get; set; }
+        public string DeclaringType { get; set; }
+        public string Signature { get; set; }
+        public bool IsRunnable { get; set; }
+    }
+
+    public class DebugActionListDto
+    {
+        public int Count { get; set; }
+        public string Filter { get; set; }
+        public List<DebugActionDto> Actions { get; set; }
+    }
 }
