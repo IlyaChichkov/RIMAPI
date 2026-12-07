@@ -48,7 +48,14 @@ namespace RIMAPI.Services
 
             if (!action.Dto.IsRunnable)
                 return ApiResult<DebugActionDto>.ValidationFail(
-                    "only parameterless static void debug actions can be run");
+                    "only parameterless, non-generic static void actions that need no map or world target can be run");
+
+            // The same check the debug menu makes before it offers an action: program state, map or world view,
+            // and required DLC.
+            if (!action.Attribute.IsAllowedInCurrentGameState)
+                return ApiResult<DebugActionDto>.ValidationFail(
+                    $"debug action is not allowed in the current game state (allowed: {action.Attribute.allowedGameStates}, " +
+                    "or a DLC it needs is not active)");
 
             try
             {
@@ -126,16 +133,20 @@ namespace RIMAPI.Services
         {
             public DebugActionDto Dto { get; private set; }
             public MethodInfo Method { get; private set; }
+            public DebugActionAttribute Attribute { get; private set; }
 
             public static ActionInfo Create(MethodInfo method, DebugActionAttribute attribute)
             {
                 var assemblyName = method.Module.Assembly.GetName().Name;
-                var signature = method.DeclaringType.FullName + "." + method.Name + "(" +
+                // Generic arity keeps Foo() and Foo<T>() apart.
+                var arity = method.IsGenericMethodDefinition ? "`" + method.GetGenericArguments().Length : string.Empty;
+                var signature = method.DeclaringType.FullName + "." + method.Name + arity + "(" +
                     string.Join(",", method.GetParameters().Select(parameter => parameter.ParameterType.FullName)) + ")";
 
                 return new ActionInfo
                 {
                     Method = method,
+                    Attribute = attribute,
                     Dto = new DebugActionDto
                     {
                         Id = EncodeId(assemblyName + "|" + signature),
@@ -144,8 +155,10 @@ namespace RIMAPI.Services
                         Assembly = assemblyName,
                         DeclaringType = method.DeclaringType.FullName,
                         Signature = signature,
+                        // Tools (ToolMap, ToolWorld, ...) run on a clicked cell, pawn or tile, which an HTTP call has not.
                         IsRunnable = method.IsStatic && method.GetParameters().Length == 0 &&
-                            method.ReturnType == typeof(void),
+                            method.ReturnType == typeof(void) && !method.ContainsGenericParameters &&
+                            attribute.actionType == DebugActionType.Action,
                     },
                 };
             }
