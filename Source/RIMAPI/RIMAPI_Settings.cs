@@ -29,7 +29,7 @@ namespace RIMAPI
 
         /// <summary>
         /// The IP address the HTTP server binds to.
-        /// <para>Default: 0.0.0.0 (listens on all available network interfaces)</para>
+        /// <para>Default: localhost (local connections only).</para>
         /// </summary>
         public string serverIP = "localhost";
 
@@ -38,6 +38,9 @@ namespace RIMAPI
         /// <para>Default: 8765</para>
         /// </summary>
         public int serverPort = 8765;
+
+        /// <summary>Comma-separated browser origins; * allows all, empty denies browser origins.</summary>
+        public string allowedOrigins = "*";
 
         /// <summary>
         /// The interval (in game ticks) at which the server refreshes its data cache.
@@ -143,6 +146,7 @@ namespace RIMAPI
             // Server Settings
             Scribe_Values.Look(ref serverIP, "serverIP", "localhost");
             Scribe_Values.Look(ref serverPort, "serverPort", 8765);
+            Scribe_Values.Look(ref allowedOrigins, "allowedOrigins", "*");
             Scribe_Values.Look(ref refreshIntervalTicks, "refreshIntervalTicks", 300);
 
             // Caching Settings

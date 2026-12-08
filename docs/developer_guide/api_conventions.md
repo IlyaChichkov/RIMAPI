@@ -72,6 +72,12 @@ A thrown action whose message contains `not found`, `validation` or `unauthorize
 
 The HTTP API remains under `/api/v1`. Clients can continue checking `success`, and may additionally branch on `error_code` rather than parsing `errors` strings. Services and extensions must replace `Fail("...not found...")` with `NotFound(...)` when they mean a missing resource; the original one-argument `Fail` method is retained and now always means an internal error. Validation uses `ValidationFail`, and other statuses must be provided explicitly.
 
+## Browser Origins (CORS)
+
+`allowedOrigins` is persisted in mod settings and applies after a server restart. `*` retains the existing unrestricted browser policy; an empty value permits no browser origins; otherwise provide comma-separated HTTP(S) origins such as `http://localhost:3000, https://dashboard.example`. Origins are normalized by scheme, host and port and cannot include credentials, a path, query or fragment.
+
+Both OPTIONS preflight and actual requests enforce the same allowlist. Disallowed origins return 403 before the handler executes and receive no CORS grant. Allowed origins are echoed with credentials support; responses include `Vary: Origin`. Non-browser clients without `Origin` remain supported. CORS is not an authentication mechanism.
+
 ## Request Bodies
 
 RIMAPI uses Watson on RimWorld 1.7. Requests with `Content-Length` and chunked request bodies are supported. Query-only POST endpoints can receive an empty body; endpoints with JSON input still validate their required fields.

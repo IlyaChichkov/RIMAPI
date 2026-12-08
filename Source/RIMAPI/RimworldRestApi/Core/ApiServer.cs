@@ -42,6 +42,7 @@ namespace RIMAPI.Core
                 Settings = settings;
                 ServerIP = settings.serverIP;
                 Port = settings.serverPort;
+                var allowedOrigins = CorsUtil.ParseAllowedOrigins(settings.allowedOrigins);
                 LogApi.Info($"Settings loaded - IP: {ServerIP}, Port: {Port}");
 
                 // Initialize extension registry FIRST
@@ -65,7 +66,7 @@ namespace RIMAPI.Core
                 LogApi.Info("Initializing HTTP components...");
                 _transport = new WatsonTransport(ServerIP, Port);
 
-                _router = new Router();
+                _router = new Router(allowedOrigins);
                 _requestQueue = new Queue<RimApiContext>();
 
                 LogApi.Info("Initializing route registry...");

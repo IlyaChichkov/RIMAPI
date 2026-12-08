@@ -70,7 +70,7 @@ python -m unittest discover -s tests -p test_package_release.py
 python scripts/docs/mkdocs_check_api.py
 ```
 
-The transport checks use a real Watson server on loopback to verify encoded queries, JSON and chunked POST bodies, concurrent SSE/HTTP requests, explicit error codes/statuses and automatic route validation. They do not replace in-game checks.
+The transport checks use a real Watson server on loopback to verify encoded queries, JSON and chunked POST bodies, concurrent SSE/HTTP requests, explicit error codes/statuses, automatic route validation and CORS restrictions before handler execution. They do not replace in-game checks.
 
 Before submitting your contribution, please test it thoroughly:
 
