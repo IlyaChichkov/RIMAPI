@@ -1,6 +1,12 @@
 # Changelog
 ## [Unreleased]
 
+### Breaking
+- **RimWorld 1.7 Only:** The upcoming RIMAPI 2.0 targets .NET 10, Watson and Harmony 3. Support for RimWorld 1.5/1.6, the HttpListener transport and conditional compatibility code have been removed. Use RIMAPI 1.12.0 for those older game versions. Existing `/api/v1` routes and extension HTTP context interfaces are retained.
+
+### Changed
+- **Build and Packaging:** Debug and Release now both target RimWorld 1.7, with `Release-1.7` retained as an alias. Release packaging validates metadata and all runtime dependencies and excludes legacy assembly directories.
+
 ### Added
 - **Debug Action Endpoints:** Added `GET /api/v1/dev/debug-actions` to list the debug actions (`LudeonTK.DebugActionAttribute`) of the game and every loaded mod, with an optional case-insensitive `filter`, and `POST /api/v1/dev/debug-actions/run?id=` to run a parameterless static action on the game thread. Action ids are stable across restarts. *(by @romangr)*
 - **Confirmed Saves:** `POST /api/v1/game/save` accepts an optional `wait_for_write` field. When it is `true`, the endpoint answers once the save has run, with the file's `path`, `bytes` and game `tick`, or fails when the game did not write the file. It stops waiting after 120 seconds and answers with a timeout error; the queued save is not cancelled. Without it the endpoint behaves as before. *(by @romangr)*

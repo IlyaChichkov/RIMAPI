@@ -14,11 +14,11 @@ Thank you for your interest in contributing to RIMAPI! This guide provides every
 
 ### Prerequisites
 
-- A licensed copy of RimWorld (1.5 or later).
+- A licensed copy of RimWorld 1.7 and the Harmony 3 mod.
 - An IDE for .NET development:
     - **Visual Studio**: Install the `.NET desktop development` workload.
     - **VSCode**: Install the `C# Dev Kit` extension (`ms-dotnettools.csdevkit`).
-- The **.NET Framework 4.8** Developer Pack (or the version targeted by the project).
+- The **.NET 10 SDK**.
 - **Git** for version control.
 
 ### Development Setup
@@ -31,14 +31,13 @@ Thank you for your interest in contributing to RIMAPI! This guide provides every
         cd RIMAPI
         ```
 
-2.  **Configure RimWorld Path**:
-    -   The project needs to know where your RimWorld installation is to reference its assemblies.
-    -   Locate the `Source/Directory.Build.props` file.
-    -   Update the `<RimWorldPath>` property to point to your RimWorld installation directory.
+2.  **Restore Dependencies**:
+    -   The project uses NuGet reference assemblies for RimWorld 1.7 and Harmony 3. A local game path is not required to compile.
+    -   Install the .NET 10 SDK; `dotnet build` restores the packages automatically.
 
 3.  **Build the Project**:
-    -   Open the `Source/RimApi.sln` solution in your IDE.
-    -   Build the solution to ensure all dependencies are resolved and the project compiles correctly.
+    -   Open the `Source/RIMAPI/RimApi.sln` solution in your IDE, or run `dotnet build Source/RIMAPI/RimApi.csproj -c Debug`.
+    -   `Debug`, `Release` and the `Release-1.7` compatibility alias all target .NET 10 and write the mod and its dependencies to `1.7/Assemblies/`.
 
 4.  **Create a Feature Branch**:
     -   Create a new branch for your changes. This keeps the `main` branch clean.
@@ -62,6 +61,16 @@ Adding a new endpoint is a great way to start contributing. We have a detailed, 
 -   **Use DTOs**: Never expose RimWorld's internal types in an API response. Map all data to Data Transfer Objects (DTOs) in the `Models` directory.
 
 ### Testing Your Changes
+
+Run the local checks that do not require a running game:
+
+```bash
+dotnet run --project tests/RIMAPI.Transport.Tests -c Release
+python -m unittest discover -s tests -p test_package_release.py
+python scripts/docs/mkdocs_check_api.py
+```
+
+The transport checks use a real Watson server on loopback to verify encoded queries, JSON and chunked POST bodies, and concurrent SSE/HTTP requests. They do not replace in-game checks.
 
 Before submitting your contribution, please test it thoroughly:
 

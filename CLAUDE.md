@@ -4,11 +4,11 @@ RIMAPI is a RimWorld mod that embeds a REST API server directly into the game, e
 
 ## Tech Stack
 
-- **Language:** C# targeting .NET Framework 4.7.2 (1.5/1.6) and .NET 10 (1.7)
+- **Language:** C# targeting .NET 10 (RimWorld 1.7 only)
 - **Serialization:** Newtonsoft.Json 13.0 with a custom `SnakeCaseContractResolver`
-- **Patching:** Harmony 2.3.3 (1.5/1.6) / Harmony 3 (1.7) for runtime method hooks
-- **RimWorld versions:** 1.5, 1.6 and 1.7 (all built from the same source via conditional compilation)
-- **Build configs:** `Debug`, `Release-1.5`, `Release-1.6`, `Release-1.7`
+- **Patching:** Harmony 3 for runtime method hooks
+- **RimWorld versions:** 1.7 only; RIMAPI 1.12.0 is the last legacy release for 1.5/1.6
+- **Build configs:** `Debug`, `Release`, `Release-1.7` (release alias)
 
 ## Repository Layout
 
@@ -27,8 +27,6 @@ My_test_mod/
 │       ├── Hooks/                # Harmony patches that publish SSE events
 │       ├── Helpers/              # Reusable utility functions
 │       └── Camera/               # UDP camera streaming
-├── 1.5/Assemblies/               # Compiled DLL for RimWorld 1.5
-├── 1.6/Assemblies/               # Compiled DLL for RimWorld 1.6
 ├── 1.7/Assemblies/               # Compiled DLL for RimWorld 1.7 (net10.0)
 ├── Libraries/                    # Newtonsoft.Json.dll
 ├── docs/                         # MkDocs documentation source
@@ -47,7 +45,7 @@ My_test_mod/
 
 ```
 HTTP Client
-  → HTTP transport (background thread): HttpListener on 1.5/1.6, Watson on 1.7
+  → Watson HTTP transport (background thread)
   → Request Queue  (producer-consumer, thread-safe)
   → ApiServer.ProcessTick()  (main Unity thread, ≤10 req/tick)
   → Router  (attribute-based pattern matching)
@@ -58,7 +56,7 @@ HTTP Client
 
 All game-state mutations happen on the main thread automatically. Response latency depends on game frame rate and queue depth.
 
-Controllers, routers and extensions only see the server-agnostic `RimApiContext` / `RimApiRequest` / `RimApiResponse` (`Core/HttpContext/RimApiContext.cs`). `HttpListenerTransport` (1.5/1.6) and `WatsonTransport` (1.7) adapt the real server. On RimWorld 1.7 `System.Net.HttpListener` is backed by HTTP.sys on Windows and needs a URL reservation, so 1.7 uses Watson, which runs on its own `TcpListener`.
+Controllers, routers and extensions only see the server-agnostic `RimApiContext` / `RimApiRequest` / `RimApiResponse` (`Core/HttpContext/RimApiContext.cs`). `WatsonTransport` adapts the real server. On RimWorld 1.7 `System.Net.HttpListener` is backed by HTTP.sys on Windows and needs a URL reservation, so 1.7 uses Watson, which runs on its own `TcpListener`.
 
 ### Dependency Injection
 
@@ -134,7 +132,6 @@ Use `ApiResult<T>` (with data) or `ApiResult` (no data). `data` is omitted when 
 | 400 | Error message contains "validation" |
 | 401 | Error message contains "unauthorized" |
 | 404 | Error message contains "not found" |
-| 411 | POST without `Content-Length` header |
 | 500 | All other errors |
 
 ### JSON Naming
@@ -150,7 +147,7 @@ All keys use `snake_case`. Examples:
 
 ### POST Requests
 
-POST requests should include a `Content-Length` header: on 1.5/1.6 `HttpListener` rejects them with 411 otherwise (1.7 accepts chunked bodies too). Send `{}` if the body is empty.
+Watson supports Content-Length and chunked bodies. Query-only POST endpoints accept empty bodies; endpoints with JSON input validate their required fields.
 
 ### IDs
 
@@ -191,9 +188,9 @@ Route attributes are discovered automatically — no manual registration needed.
 
 ### Building
 
-Open `Source/RimApi.sln`. Build with `Release-1.5` for RimWorld 1.5 output to `1.5/Assemblies/`, `Release-1.6` for `1.6/Assemblies/`, or `Release-1.7` for `1.7/Assemblies/` (requires the .NET 10 SDK). All three must be built before releasing.
+Open `Source/RIMAPI/RimApi.sln`. Install the .NET 10 SDK and build with `Debug` or `Release`; `Release-1.7` is retained as a release alias. Every configuration targets RimWorld 1.7 and writes all runtime dependencies to `1.7/Assemblies/`. Legacy release configurations are rejected; there are no `RIMWORLD_*` compilation symbols.
 
-Conditional compilation: `RIMWORLD_1_5`, `RIMWORLD_1_6` and `RIMWORLD_1_7` symbols are set per configuration. 1.7 shares the 1.6 code paths (`#elif RIMWORLD_1_6 || RIMWORLD_1_7`).
+Package with `python scripts/package_release.py --version <version> --output dist`. The script validates mod metadata and all runtime DLLs and excludes older version directories.
 
 ### Version Bump
 
@@ -235,7 +232,7 @@ Before submitting a PR:
 1. Finalize `CHANGELOG.md` — move `[Unreleased]` to the new version + date
 2. Run doc formatting/validation scripts in `scripts/docs/`
 3. Run `python scripts/bump_version.py <version>`
-4. Build for 1.5, 1.6 and 1.7
+4. Build for RimWorld 1.7 and validate the release ZIP
 5. Commit: `git commit -m "Release v1.9.1"` then `git tag -a v1.9.1 -m "Release v1.9.1"`
 6. Push commit and tag
 

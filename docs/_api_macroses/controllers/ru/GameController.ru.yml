@@ -187,8 +187,8 @@ desc: Этот контроллер обрабатывает общие игро
             "author": "RedEyeDev",
             "description": "RIMAPI is a mod...",
             "url": "https://...",
-            "version": "1.9.0",
-            "supported_versions": ["1.5", "1.6"],
+            "version": "2.0.0",
+            "supported_versions": ["1.7"],
             "root_dir": "..."
             }
         ],

@@ -4,9 +4,11 @@ Welcome to RIMAPI! This guide will help you install the mod, configure it, and m
 
 ## 1. Prerequisites
 
-- RimWorld **1.5, 1.6 or 1.7**.
+- RimWorld **1.7** (RIMAPI 2.0 and later).
 - The **[Harmony](https://steamcommunity.com/workshop/filedetails/?id=2009463077)** mod must be installed and enabled.
 - A basic understanding of what a REST API is.
+
+For RimWorld 1.5 or 1.6, install [RIMAPI 1.12.0](https://github.com/IlyaChichkov/RIMAPI/releases/tag/v1.12.0). New releases target 1.7 only; the HTTP routes continue to use `/api/v1`.
 
 ## 2. Installation
 

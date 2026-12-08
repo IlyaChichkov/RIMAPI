@@ -57,9 +57,7 @@ body:
       label: RimWorld Version
       description: Which version of RimWorld are you using?
       options:
-        - "1.5"
-        - "1.6"
-        - "Both"
+        - "1.7"
     validations:
       required: true
 
