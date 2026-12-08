@@ -1,7 +1,6 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
-using Newtonsoft.Json;
 using RIMAPI.Core;
 using RIMAPI.Http;
 
@@ -48,8 +47,17 @@ public static class ErrorContractChecks
             await CheckFailure(response, status, code);
             Console.WriteLine($"PASS explicit HTTP status and error code: {path} => {status}/{code}");
         }
-        using (var malformed = await client.PostAsync("/contract/json", new StringContent("{broken", Encoding.UTF8, "application/json")))
-            await CheckFailure(malformed, 400, "validation_error");
+        foreach (var body in new[] { "{broken", "{\"id\":\"wrong\"}", "", "null" })
+        {
+            using var invalidJson = await client.PostAsync("/contract/json", new StringContent(body, Encoding.UTF8, "application/json"));
+            await CheckFailure(invalidJson, 400, "validation_error");
+        }
+        using (var validJson = await client.PostAsync("/contract/json", new StringContent("{\"id\":42}", Encoding.UTF8, "application/json")))
+        {
+            validJson.EnsureSuccessStatusCode();
+            using var json = JsonDocument.Parse(await validJson.Content.ReadAsStringAsync());
+            Require(json.RootElement.GetProperty("data").GetProperty("id").GetInt32() == 42, "Typed JSON reader preserves valid data");
+        }
         foreach (var path in new[] { "success", "partial", "required?id=42", "required-async?id=42" })
         {
             using var response = await client.GetAsync("/contract/" + path);
@@ -107,8 +115,12 @@ public sealed class ContractController
     [Post("/contract/json")]
     public async Task Json(RimApiContext context)
     {
-        var body = Encoding.UTF8.GetString(await context.Request.ReadBodyBytesAsync());
-        var parsed = JsonConvert.DeserializeObject<Dictionary<string, int>>(body);
+        var parsed = await context.Request.ReadBodyAsync<Dictionary<string, int>>();
+        if (parsed == null)
+        {
+            await context.SendJsonResponse(ApiResult.ValidationFail("request body is required"));
+            return;
+        }
         await context.SendSuccess(parsed);
     }
 }

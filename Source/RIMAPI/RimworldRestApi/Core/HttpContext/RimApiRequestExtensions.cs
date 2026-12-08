@@ -36,6 +36,12 @@ public static class RimApiRequestExtensions
 
             return JsonConvert.DeserializeObject<T>(json, JsonSettings);
         }
+        catch (JsonException)
+        {
+            // Preserve parse/type errors so the router returns an explicit validation response.
+            // Returning null here hides malformed input behind unrelated service failures.
+            throw;
+        }
         catch (Exception ex)
         {
             LogApi.Error($"Error reading request body at {request.Url}: {ex}");
