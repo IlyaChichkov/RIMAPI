@@ -19,10 +19,14 @@ namespace RIMAPI.Core
             Dictionary<string, string>
         > _routeParameters;
 
-        public Router()
+        public Router() : this(null) { }
+
+        public Router(ISet<string> allowedOrigins)
         {
             _routes = new List<Route>();
-            _allowedOrigins = null;
+            _allowedOrigins = allowedOrigins == null
+                ? null
+                : new HashSet<string>(allowedOrigins, StringComparer.OrdinalIgnoreCase);
             _routeParameters = new Dictionary<RimApiContext, Dictionary<string, string>>();
         }
 
@@ -53,15 +57,19 @@ namespace RIMAPI.Core
 
             LogApi.Info($"Routing {method} {path}");
 
-            // Handle CORS preflight request (OPTIONS)
-            if (method == "OPTIONS")
+            CorsUtil.WriteCors(request, response, _allowedOrigins);
+            if (!CorsUtil.IsOriginAllowed(request, _allowedOrigins))
             {
-                CorsUtil.WritePreflight(context);
+                await ResponseBuilder.SendError(response, HttpStatusCode.Forbidden, "Browser origin is not allowed.");
                 return;
             }
 
-            // Ensure CORS headers are applied before response
-            CorsUtil.WriteCors(request, response, _allowedOrigins);
+            // Handle CORS preflight request (OPTIONS)
+            if (method == "OPTIONS")
+            {
+                CorsUtil.WritePreflight(context, null, null, _allowedOrigins);
+                return;
+            }
 
             // 1) HEAD -> treat as GET but don't send a body
             var matchMethod = method == "HEAD" ? "GET" : method;

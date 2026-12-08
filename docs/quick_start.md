@@ -49,6 +49,18 @@ The Windows workaround documented for RIMAPI 1.11.0 is no longer needed on 1.7. 
 netsh http delete urlacl url=http://+:8765/
 ```
 
+### Browser origins (CORS)
+
+In Mod Settings, **Browser origins** controls which web pages may call the API. Changes to this field, Server IP or Server Port take effect after **Restart Server**.
+
+- `*` preserves the existing behavior and allows every browser origin.
+- A comma-separated list restricts browser access, for example `http://localhost:3000, https://ilyachichkov.github.io` for a local dashboard and a GitHub Pages dashboard.
+- An empty field disables requests carrying a browser `Origin` header.
+
+An origin is the page's scheme, host and optional port, without a path. Use `https://ilyachichkov.github.io`, not a URL ending in `/rimapi-dashboard/`. Invalid entries are rejected when the server starts; use `*` alone when you want unrestricted browser origins.
+
+Disallowed browser origins receive 403 before an endpoint runs, including for POST requests. Preflight requests use the same policy. Scripts without an `Origin` header continue to work. CORS controls browser access; it does not authenticate clients or replace the server's network binding.
+
 ## 4. Making Your First API Call
 
 With the mod running and a colony loaded, you can now interact with the API. The following examples check the current game state.

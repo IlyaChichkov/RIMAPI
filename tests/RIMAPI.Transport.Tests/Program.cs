@@ -13,12 +13,14 @@ portReservation.Stop();
 using var transport = new WatsonTransport("127.0.0.1", port);
 var releaseSse = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 var errorRouter = ErrorContractChecks.CreateRouter();
+var accessRouter = AccessControlChecks.CreateRouter();
 transport.Start(context => _ = Handle(context));
 using var client = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{port}"), Timeout = TimeSpan.FromSeconds(10) };
 
 await CheckEcho("Live: normal + кириллица", "{\"file_name\":\"Baseline\"}", false);
 await CheckEcho("space + plus % &", "{\"chunked\":true}", true);
 await ErrorContractChecks.Run(client);
+await AccessControlChecks.Run(client);
 using (var query = JsonDocument.Parse(await client.GetStringAsync("/echo?filter=word+word%2B")))
     Require(query.RootElement.GetProperty("filter").GetString() == "word word+", "Query decodes plus as space and percent-encoded plus literally");
 using (var empty = await client.PostAsync("/echo?filter=empty", null))
@@ -45,6 +47,11 @@ async Task Handle(RimApiContext context)
 {
     try
     {
+        if (context.Request.Url.AbsolutePath.StartsWith("/restricted"))
+        {
+            await accessRouter.RouteRequest(context);
+            return;
+        }
         if (context.Request.Url.AbsolutePath.StartsWith("/contract"))
         {
             await errorRouter.RouteRequest(context);

@@ -4,6 +4,7 @@
   <RIMAPI.APIVersion>Версия API:</RIMAPI.APIVersion>
   <RIMAPI.ServerIPLabel>IP-адрес REST-сервера (требуется перезагрузка):</RIMAPI.ServerIPLabel>
   <RIMAPI.ServerPortLabel>Порт REST-сервера (требуется перезагрузка):</RIMAPI.ServerPortLabel>
+  <RIMAPI.AllowedOriginsLabel>Origins браузеров: * или URL через запятую (перезапустите сервер):</RIMAPI.AllowedOriginsLabel>
   <RIMAPI.RefreshIntervalLabel>Интервал обновления (тики):</RIMAPI.RefreshIntervalLabel>
   <RIMAPI.RestartServer>Перезапустить сервер</RIMAPI.RestartServer>
   <RIMAPI.EnableLogging>Включить логгирование:</RIMAPI.EnableLogging>

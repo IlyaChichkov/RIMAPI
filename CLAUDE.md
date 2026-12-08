@@ -62,6 +62,10 @@ Controllers, routers and extensions only see the server-agnostic `RimApiContext`
 
 Custom DI container (`ServiceCollection` + `ServiceProvider`). Singletons: `ApiServer`, `SseService`, `EventRegistry`. Controllers are transient. Constructor injection is used throughout.
 
+### Access settings
+
+`serverIP` defaults to `localhost`; `0.0.0.0` permits connections through other network interfaces. `allowedOrigins` is a comma-separated CORS allowlist (`*` retains unrestricted browser origins; empty denies browser origins). Server settings take effect after restart. The router checks origins before executing handlers and preflight requests, and responses vary by Origin. Non-browser clients without Origin are unaffected; CORS is not authentication.
+
 ### Server-Sent Events (SSE)
 
 `SseService` broadcasts real-time game events (pawn death, incidents, map changes, etc.) to connected clients. Events are published from Harmony hooks in `Hooks/`. Extensions can publish custom events.

@@ -95,6 +95,9 @@ namespace RIMAPI
             string bufferPort = Settings.serverPort.ToString();
             list.TextFieldNumeric(ref Settings.serverPort, ref bufferPort, 1, 65535);
 
+            list.Label("RIMAPI.AllowedOriginsLabel".Translate());
+            Settings.allowedOrigins = Widgets.TextField(list.GetRect(24f), Settings.allowedOrigins);
+
             list.Label("RIMAPI.RefreshIntervalLabel".Translate());
             string bufferRefresh = Settings.refreshIntervalTicks.ToString();
             list.TextFieldNumeric(ref Settings.refreshIntervalTicks, ref bufferRefresh, 1);
