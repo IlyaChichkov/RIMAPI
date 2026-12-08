@@ -6,6 +6,10 @@ This guide covers how to create RIMAPI extensions to add custom functionality, e
 
 RIMAPI 2.0 targets RimWorld 1.7, .NET 10 and Harmony 3 only. Build extensions against `1.7/Assemblies/RIMAPI.dll` with `TargetFramework` set to `net10.0`. The existing `RimApiContext` interfaces and `/api/v1` routes are retained. For RimWorld 1.5/1.6, use RIMAPI 1.12.0 and matching legacy extension builds.
 
+## Error results in RIMAPI 2.0
+
+Error status no longer depends on message text. Return `ApiResult.NotFound(reason)` for a missing resource, `ValidationFail(reason)` for invalid input, or `Fail(reason, HttpStatusCode.Forbidden)` for an explicit status. The existing one-argument `Fail(reason)` is retained and now always returns 500. Failed responses include `error_code`; successful response shapes are unchanged. See [API conventions](api_conventions.md#migrating-error-responses-for-rimapi-20).
+
 ## Migrating to RIMAPI 1.12.0
 
 !!! warning "HTTP context migration introduced in RIMAPI 1.12.0"

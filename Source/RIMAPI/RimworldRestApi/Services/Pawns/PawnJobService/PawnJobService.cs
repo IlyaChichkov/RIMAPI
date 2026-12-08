@@ -19,13 +19,13 @@ namespace RIMAPI.Services
                 Pawn pawn = PawnHelper.FindPawnById(request.PawnId);
                 if (pawn == null)
                 {
-                    return ApiResult.Fail($"Pawn not found: {request.PawnId}");
+                    return ApiResult.NotFound($"Pawn not found: {request.PawnId}");
                 }
 
                 JobDef jobDef = DefDatabase<JobDef>.GetNamedSilentFail(request.JobDef);
                 if (jobDef == null)
                 {
-                    return ApiResult.Fail($"JobDef not found: {request.JobDef}");
+                    return ApiResult.NotFound($"JobDef not found: {request.JobDef}");
                 }
 
                 LocalTargetInfo target = LocalTargetInfo.Invalid;
@@ -41,7 +41,7 @@ namespace RIMAPI.Services
                     }
                     if (thing == null)
                     {
-                        return ApiResult.Fail($"Target thing not found: {request.TargetThingId}");
+                        return ApiResult.NotFound($"Target thing not found: {request.TargetThingId}");
                     }
                     target = thing;
                 }
@@ -71,7 +71,7 @@ namespace RIMAPI.Services
                 Pawn patient = PawnHelper.FindPawnById(request.PatientPawnId);
                 if (patient == null)
                 {
-                    return ApiResult.Fail($"Patient pawn not found: {request.PatientPawnId}");
+                    return ApiResult.NotFound($"Patient pawn not found: {request.PatientPawnId}");
                 }
 
                 Pawn doctor;
@@ -80,7 +80,7 @@ namespace RIMAPI.Services
                     doctor = PawnHelper.FindPawnById(request.DoctorPawnId.Value);
                     if (doctor == null)
                     {
-                        return ApiResult.Fail($"Doctor pawn not found: {request.DoctorPawnId}");
+                        return ApiResult.NotFound($"Doctor pawn not found: {request.DoctorPawnId}");
                     }
                 }
                 else
@@ -117,7 +117,7 @@ namespace RIMAPI.Services
                 Pawn patient = PawnHelper.FindPawnById(request.PatientPawnId);
                 if (patient == null)
                 {
-                    return ApiResult.Fail($"Patient pawn not found: {request.PatientPawnId}");
+                    return ApiResult.NotFound($"Patient pawn not found: {request.PatientPawnId}");
                 }
 
                 Building_Bed bed = null;
@@ -127,7 +127,7 @@ namespace RIMAPI.Services
                     bed = building as Building_Bed;
                     if (bed == null)
                     {
-                        return ApiResult.Fail($"Bed not found: {request.BedBuildingId}");
+                        return ApiResult.NotFound($"Bed not found: {request.BedBuildingId}");
                     }
                 }
 

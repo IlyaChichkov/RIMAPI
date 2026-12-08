@@ -32,7 +32,7 @@ namespace RIMAPI.Services
 
             if (caravan == null)
             {
-                return ApiResult<CaravanPathDto>.Fail($"Caravan with ID {tileId} not found.");
+                return ApiResult<CaravanPathDto>.NotFound($"Caravan with ID {tileId} not found.");
             }
 
             // 2. Prepare the basic result
@@ -77,7 +77,7 @@ namespace RIMAPI.Services
             var result = TileHelper.GetTile(tileId);
             if (result == null)
             {
-                return ApiResult<TileDto>.Fail($"Tile with id {tileId} not found.");
+                return ApiResult<TileDto>.NotFound($"Tile with id {tileId} not found.");
             }
             return ApiResult<TileDto>.Ok(result);
         }
@@ -93,7 +93,7 @@ namespace RIMAPI.Services
             var result = GlobalMapHelper.GetTileCoordinates(tileId);
             if (result == null)
             {
-                return ApiResult<CoordinatesDto>.Fail($"Tile with id {tileId} not found.");
+                return ApiResult<CoordinatesDto>.NotFound($"Tile with id {tileId} not found.");
             }
             return ApiResult<CoordinatesDto>.Ok(result);
         }
@@ -103,7 +103,7 @@ namespace RIMAPI.Services
             var result = TileHelper.GetTileDetails(tileId);
             if (result == null)
             {
-                return ApiResult<TileDetailsDto>.Fail($"Tile with id {tileId} not found.");
+                return ApiResult<TileDetailsDto>.NotFound($"Tile with id {tileId} not found.");
             }
             return ApiResult<TileDetailsDto>.Ok(result);
         }

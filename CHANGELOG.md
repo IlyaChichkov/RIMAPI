@@ -5,6 +5,7 @@
 - **RimWorld 1.7 Only:** The upcoming RIMAPI 2.0 targets .NET 10, Watson and Harmony 3. Support for RimWorld 1.5/1.6, the HttpListener transport and conditional compatibility code have been removed. Use RIMAPI 1.12.0 for those older game versions. Existing `/api/v1` routes and extension HTTP context interfaces are retained.
 
 ### Changed
+- **Explicit API Errors:** Failed responses include `error_code`, and HTTP statuses are set explicitly rather than guessed from message text. Resource failures use `NotFound`; thrown errors remain 500 even if their text contains `not found`. `SendError` now honors its status argument. Missing/invalid query parameters and malformed JSON return 400, and confirmed-save validation retains its status. The existing one-argument `Fail` methods remain available and mean internal error; extension authors should use explicit factories/statuses.
 - **Build and Packaging:** Debug and Release now both target RimWorld 1.7, with `Release-1.7` retained as an alias. Release packaging validates metadata and all runtime dependencies and excludes legacy assembly directories.
 
 ### Added

@@ -80,7 +80,7 @@ namespace RIMAPI.Services
                 var invalid = ValidateSave(body, out string saveName);
                 if (invalid != null)
                 {
-                    completion.SetResult(ApiResult<GameSaveResultDto>.Fail(invalid.Errors[0]));
+                    completion.SetResult(ApiResult<GameSaveResultDto>.Fail(invalid.Errors[0], invalid.StatusCode, invalid.ErrorCode));
                     return completion.Task;
                 }
 
@@ -151,7 +151,7 @@ namespace RIMAPI.Services
                 if (body == null || string.IsNullOrWhiteSpace(body.FileName))
                     return ApiResult.ValidationFail("file_name is required");
                 string filePath = GenFilePaths.FilePathForSavedGame(body.FileName);
-                if (!System.IO.File.Exists(filePath)) return ApiResult.Fail($"Save file not found: {body.FileName}.rws");
+                if (!System.IO.File.Exists(filePath)) return ApiResult.NotFound($"Save file not found: {body.FileName}.rws");
 
                 LongEventHandler.ExecuteWhenFinished(() =>
                 {

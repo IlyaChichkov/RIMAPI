@@ -83,7 +83,7 @@ namespace RIMAPI.Services
                 var modifiedStuff = DefDatabase<ThingDef>.GetNamed(stuffColor.Name, false);
                 if (modifiedStuff?.stuffProps == null)
                 {
-                    return ApiResult.Fail($"Stuff def not found: {stuffColor.Name}");
+                    return ApiResult.NotFound($"Stuff def not found: {stuffColor.Name}");
                 }
                 modifiedStuff.stuffProps.color = GameTypesHelper.HexToColor(stuffColor.Hex);
 

@@ -20,7 +20,7 @@ namespace RIMAPI.Services
         {
             var workTable = FindWorkTable(buildingId);
             if (workTable == null)
-                return ApiResult<List<BillDto>>.Fail($"Building {buildingId} not found or is not a work table");
+                return ApiResult<List<BillDto>>.NotFound($"Building {buildingId} not found or is not a work table");
 
             var bills = workTable.BillStack.Bills
                 .OfType<Bill_Production>()
@@ -35,11 +35,11 @@ namespace RIMAPI.Services
         {
             var workTable = FindWorkTable(buildingId);
             if (workTable == null)
-                return ApiResult<BillDto>.Fail($"Building {buildingId} not found or is not a work table");
+                return ApiResult<BillDto>.NotFound($"Building {buildingId} not found or is not a work table");
 
             var bill = FindBill(workTable, billId);
             if (bill == null)
-                return ApiResult<BillDto>.Fail($"Bill {billId} not found on building {buildingId}");
+                return ApiResult<BillDto>.NotFound($"Bill {billId} not found on building {buildingId}");
 
             return ApiResult<BillDto>.Ok(BillHelper.ToDto(bill));
         }
@@ -53,14 +53,14 @@ namespace RIMAPI.Services
 
                 var workTable = FindWorkTable(buildingId);
                 if (workTable == null)
-                    return ApiResult<BillDto>.Fail($"Building {buildingId} not found or is not a work table");
+                    return ApiResult<BillDto>.NotFound($"Building {buildingId} not found or is not a work table");
 
                 if (workTable.BillStack.Bills.Count >= MaxBillsPerStack)
                     return ApiResult<BillDto>.Fail("Bill stack is full (max 15)");
 
                 var recipe = DefDatabase<RecipeDef>.GetNamed(request.RecipeDefName, false);
                 if (recipe == null)
-                    return ApiResult<BillDto>.Fail($"Recipe not found: {request.RecipeDefName}");
+                    return ApiResult<BillDto>.NotFound($"Recipe not found: {request.RecipeDefName}");
 
                 var bill = recipe.UsesUnfinishedThing
                     ? new Bill_ProductionWithUft(recipe)
@@ -90,11 +90,11 @@ namespace RIMAPI.Services
             {
                 var workTable = FindWorkTable(buildingId);
                 if (workTable == null)
-                    return ApiResult<BillDto>.Fail($"Building {buildingId} not found or is not a work table");
+                    return ApiResult<BillDto>.NotFound($"Building {buildingId} not found or is not a work table");
 
                 var bill = FindBill(workTable, billId);
                 if (bill == null)
-                    return ApiResult<BillDto>.Fail($"Bill {billId} not found on building {buildingId}");
+                    return ApiResult<BillDto>.NotFound($"Bill {billId} not found on building {buildingId}");
 
                 ApplyRequestFields(bill, request.RepeatMode, request.RepeatCount, request.TargetCount,
                     request.StoreMode, request.Suspended, request.PauseWhenSatisfied, request.UnpauseWhenYouHave,
@@ -120,11 +120,11 @@ namespace RIMAPI.Services
             {
                 var workTable = FindWorkTable(buildingId);
                 if (workTable == null)
-                    return ApiResult.Fail($"Building {buildingId} not found or is not a work table");
+                    return ApiResult.NotFound($"Building {buildingId} not found or is not a work table");
 
                 var bill = FindBill(workTable, billId);
                 if (bill == null)
-                    return ApiResult.Fail($"Bill {billId} not found on building {buildingId}");
+                    return ApiResult.NotFound($"Bill {billId} not found on building {buildingId}");
 
                 workTable.BillStack.Delete(bill);
                 return ApiResult.Ok();
@@ -141,16 +141,16 @@ namespace RIMAPI.Services
             {
                 var workTable = FindWorkTable(buildingId);
                 if (workTable == null)
-                    return ApiResult.Fail($"Building {buildingId} not found or is not a work table");
+                    return ApiResult.NotFound($"Building {buildingId} not found or is not a work table");
 
                 var bill = FindBill(workTable, billId);
                 if (bill == null)
-                    return ApiResult.Fail($"Bill {billId} not found on building {buildingId}");
+                    return ApiResult.NotFound($"Bill {billId} not found on building {buildingId}");
 
                 var bills = workTable.BillStack.Bills;
                 var currentIndex = bills.IndexOf(bill);
                 if (currentIndex < 0)
-                    return ApiResult.Fail($"Bill {billId} not found in queue");
+                    return ApiResult.NotFound($"Bill {billId} not found in queue");
 
                 var newIndex = currentIndex + offset;
                 if (newIndex < 0 || newIndex >= bills.Count)
@@ -171,11 +171,11 @@ namespace RIMAPI.Services
             {
                 var workTable = FindWorkTable(buildingId);
                 if (workTable == null)
-                    return ApiResult.Fail($"Building {buildingId} not found or is not a work table");
+                    return ApiResult.NotFound($"Building {buildingId} not found or is not a work table");
 
                 var bill = FindBill(workTable, billId);
                 if (bill == null)
-                    return ApiResult.Fail($"Bill {billId} not found on building {buildingId}");
+                    return ApiResult.NotFound($"Bill {billId} not found on building {buildingId}");
 
                 bill.suspended = suspended;
                 return ApiResult.Ok();
@@ -192,7 +192,7 @@ namespace RIMAPI.Services
             {
                 var workTable = FindWorkTable(buildingId);
                 if (workTable == null)
-                    return ApiResult.Fail($"Building {buildingId} not found or is not a work table");
+                    return ApiResult.NotFound($"Building {buildingId} not found or is not a work table");
 
                 workTable.BillStack.Clear();
                 return ApiResult.Ok();
@@ -207,7 +207,7 @@ namespace RIMAPI.Services
         {
             var workTable = FindWorkTable(buildingId);
             if (workTable == null)
-                return ApiResult<List<RecipeDto>>.Fail($"Building {buildingId} not found or is not a work table");
+                return ApiResult<List<RecipeDto>>.NotFound($"Building {buildingId} not found or is not a work table");
 
             var recipes = workTable.def.AllRecipes
                 .Where(r => !onlyResearched || r.AvailableNow)
@@ -222,7 +222,7 @@ namespace RIMAPI.Services
         {
             var map = Find.Maps.FirstOrDefault(m => m.uniqueID == mapId);
             if (map == null)
-                return ApiResult<List<WorkTableDto>>.Fail($"Map {mapId} not found");
+                return ApiResult<List<WorkTableDto>>.NotFound($"Map {mapId} not found");
 
             var workTables = map.listerBuildings.allBuildingsColonist
                 .OfType<Building_WorkTable>()

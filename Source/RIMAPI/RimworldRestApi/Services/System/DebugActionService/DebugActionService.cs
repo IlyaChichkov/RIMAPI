@@ -44,7 +44,7 @@ namespace RIMAPI.Services
 
             var action = Discover().FirstOrDefault(candidate => candidate.Dto.Id == id);
             if (action == null)
-                return ApiResult<DebugActionDto>.Fail($"Debug action not found: {id}");
+                return ApiResult<DebugActionDto>.NotFound($"Debug action not found: {id}");
 
             if (!action.Dto.IsRunnable)
                 return ApiResult<DebugActionDto>.ValidationFail(

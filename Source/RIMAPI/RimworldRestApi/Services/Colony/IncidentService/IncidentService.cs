@@ -100,13 +100,13 @@ namespace RIMAPI.Services
                 IncidentDef incidentDef = DefDatabase<IncidentDef>.GetNamed(request.IncidentDefName, false);
                 if (incidentDef == null)
                 {
-                    return ApiResult<IncidentChanceDto>.Fail($"Incident '{request.IncidentDefName}' not found in database.");
+                    return ApiResult<IncidentChanceDto>.NotFound($"Incident '{request.IncidentDefName}' not found in database.");
                 }
 
                 var storyteller = Find.Storyteller;
                 if (storyteller == null)
                 {
-                    return ApiResult<IncidentChanceDto>.Fail("Storyteller not found.");
+                    return ApiResult<IncidentChanceDto>.NotFound("Storyteller not found.");
                 }
 
                 // Determine Target (Default to CurrentMap)

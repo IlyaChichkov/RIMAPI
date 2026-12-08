@@ -199,9 +199,12 @@ namespace RIMAPI.Core
                     LogApi.Error(
                         $"Error in auto-routed endpoint {controllerType.Name}.{method.Name}: {innerEx}"
                     );
+                    var status = ApiErrorCodes.FromException(innerEx);
                     await context.SendError(
-                        HttpStatusCode.InternalServerError,
-                        $"Internal server error: {innerEx.Message}"
+                        status,
+                        status == HttpStatusCode.BadRequest
+                            ? $"Request validation failed: {innerEx.Message}"
+                            : $"Internal server error: {innerEx.Message}"
                     );
                 }
                 catch (Exception ex)
@@ -209,9 +212,12 @@ namespace RIMAPI.Core
                     LogApi.Error(
                         $"Error in auto-routed endpoint {controllerType.Name}.{method.Name}: {ex}"
                     );
+                    var status = ApiErrorCodes.FromException(ex);
                     await context.SendError(
-                        HttpStatusCode.InternalServerError,
-                        $"Internal server error: {ex.Message}"
+                        status,
+                        status == HttpStatusCode.BadRequest
+                            ? $"Request validation failed: {ex.Message}"
+                            : $"Internal server error: {ex.Message}"
                     );
                 }
             };

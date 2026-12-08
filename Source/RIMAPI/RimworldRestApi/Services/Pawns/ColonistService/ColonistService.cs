@@ -152,7 +152,7 @@ namespace RIMAPI.Services
             Pawn pawn = PawnHelper.FindPawnById(pawnId);
             if (pawn == null)
             {
-                return ApiResult<ImageDto>.Fail($"Pawn with ID {pawnId} not found.");
+                return ApiResult<ImageDto>.NotFound($"Pawn with ID {pawnId} not found.");
             }
             var result = TextureHelper.GetPawnPortraitImage(pawn, width, height, direction);
             return ApiResult<ImageDto>.Ok(result);
@@ -194,14 +194,14 @@ namespace RIMAPI.Services
                 Map map = MapHelper.GetMapByID(mapId);
                 if (map == null)
                 {
-                    return ApiResult.Fail($"Map with ID={mapId} not found");
+                    return ApiResult.NotFound($"Map with ID={mapId} not found");
                 }
                 Pawn pawn = map
                     .listerThings.AllThings.OfType<Pawn>()
                     .FirstOrDefault(p => p.thingIDNumber == pawnId);
                 if (pawn == null)
                 {
-                    return ApiResult.Fail($"Pawn with ID={pawnId} not found");
+                    return ApiResult.NotFound($"Pawn with ID={pawnId} not found");
                 }
 
                 Thing foundThing = map.listerThings.AllThings.FirstOrDefault(t =>
@@ -209,7 +209,7 @@ namespace RIMAPI.Services
                 );
                 if (foundThing == null)
                 {
-                    return ApiResult.Fail($"Thing with ID={equipmentId} not found");
+                    return ApiResult.NotFound($"Thing with ID={equipmentId} not found");
                 }
 
                 Job job = null;
@@ -362,7 +362,7 @@ namespace RIMAPI.Services
                 Pawn pawn = PawnHelper.FindPawnById(body.PawnId);
                 if (pawn?.timetable == null)
                 {
-                    return ApiResult.Fail($"Pawn with timetable not found: {body.PawnId}");
+                    return ApiResult.NotFound($"Pawn with timetable not found: {body.PawnId}");
                 }
 
                 TimeAssignmentDef assignmentDef = DefDatabase<TimeAssignmentDef>
