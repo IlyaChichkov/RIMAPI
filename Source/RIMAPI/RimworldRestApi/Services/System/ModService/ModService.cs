@@ -32,7 +32,7 @@ namespace RIMAPI.Services
                     m.PackageId.Equals(packageId, StringComparison.OrdinalIgnoreCase));
 
                 if (mod == null)
-                    return ApiResult<ModInfoDto>.Fail($"Mod with packageId '{packageId}' not found or not active.");
+                    return ApiResult<ModInfoDto>.NotFound($"Mod with packageId '{packageId}' not found or not active.");
 
                 return ApiResult<ModInfoDto>.Ok(MapToDto(mod));
             }
@@ -50,11 +50,11 @@ namespace RIMAPI.Services
                     m.PackageId.Equals(packageId, StringComparison.OrdinalIgnoreCase));
 
                 if (mod == null)
-                    return ApiResult<string>.Fail($"Mod with packageId '{packageId}' not found or not active.");
+                    return ApiResult<string>.NotFound($"Mod with packageId '{packageId}' not found or not active.");
 
                 string previewPath = Path.Combine(mod.RootDir, "About", "preview.png");
                 if (!File.Exists(previewPath))
-                    return ApiResult<string>.Fail($"Preview image not found for mod '{packageId}' at {previewPath}");
+                    return ApiResult<string>.NotFound($"Preview image not found for mod '{packageId}' at {previewPath}");
 
                 byte[] imageBytes = File.ReadAllBytes(previewPath);
                 string base64Image = Convert.ToBase64String(imageBytes);

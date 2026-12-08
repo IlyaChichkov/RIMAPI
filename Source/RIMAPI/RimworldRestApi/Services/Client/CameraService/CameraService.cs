@@ -126,7 +126,7 @@ namespace RIMAPI.Services
 
                 var pawn = FindSpawnedPawn(map, pawnId);
                 if (pawn == null)
-                    return ApiResult.Fail($"Pawn {pawnId} not found on the current map.");
+                    return ApiResult.NotFound($"Pawn {pawnId} not found on the current map.");
 
                 Find.CameraDriver.JumpToCurrentMapLoc(pawn.Position);
             }

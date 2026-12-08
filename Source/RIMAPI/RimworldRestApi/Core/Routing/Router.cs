@@ -169,7 +169,7 @@ namespace RIMAPI.Core
                     CorsUtil.WriteCors(context.Request, context.Response, _allowedOrigins);
                     await ResponseBuilder.SendError(
                         context.Response,
-                        HttpStatusCode.InternalServerError,
+                        ApiErrorCodes.FromException(ex),
                         $"Handler error: {ex.Message}"
                     );
                 }

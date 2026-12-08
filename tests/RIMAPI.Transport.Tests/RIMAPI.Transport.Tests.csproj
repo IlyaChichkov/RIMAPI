@@ -7,7 +7,16 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Watson" Version="7.3.2" />
+    <Reference Include="Newtonsoft.Json"><HintPath>../../Libraries/Newtonsoft.Json.dll</HintPath></Reference>
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/HttpContext/RimApiContext.cs" Link="RimApiContext.cs" />
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/HttpContext/WatsonTransport.cs" Link="WatsonTransport.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/HttpContext/ResponceBuilder.cs" Link="ResponceBuilder.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/HttpContext/ApiErrorCodes.cs" Link="ApiErrorCodes.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/HttpContext/RequestParser.cs" Link="RequestParser.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/HttpContext/QueryFilter.cs" Link="QueryFilter.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/HttpContext/CorsUtil.cs" Link="CorsUtil.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/Routing/Router.cs" Link="Router.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/Routing/RouteAttribute.cs" Link="RouteAttribute.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/Routing/AutoRouteRegistry.cs" Link="AutoRouteRegistry.cs" />
   </ItemGroup>
 </Project>

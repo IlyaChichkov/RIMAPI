@@ -898,7 +898,7 @@ namespace RIMAPI.Helpers
 
                 if (stockpile == null)
                 {
-                    return ApiResult.Fail($"Stockpile with ID {zoneId} not found.");
+                    return ApiResult.NotFound($"Stockpile with ID {zoneId} not found.");
                 }
 
                 string stockpileName = stockpile.label;
@@ -958,7 +958,7 @@ namespace RIMAPI.Helpers
 
                 if (stockpile == null)
                 {
-                    return ApiResult<StockpileResponseDto>.Fail($"Stockpile with ID {request.ZoneId} not found.");
+                    return ApiResult<StockpileResponseDto>.NotFound($"Stockpile with ID {request.ZoneId} not found.");
                 }
 
                 bool filterWasModified = false;

@@ -32,7 +32,7 @@ namespace RIMAPI.Services
                     faction = Find.FactionManager.AllFactionsListForReading
                         .FirstOrDefault(f => f.def.defName == request.Faction || f.Name == request.Faction);
                 }
-                if (faction == null) return ApiResult<LordCreateDto>.Fail($"Faction '{request.Faction}' not found.");
+                if (faction == null) return ApiResult<LordCreateDto>.NotFound($"Faction '{request.Faction}' not found.");
 
                 // 3. Resolve Pawns (The Squad Members)
                 List<Pawn> squadPawns = new List<Pawn>();

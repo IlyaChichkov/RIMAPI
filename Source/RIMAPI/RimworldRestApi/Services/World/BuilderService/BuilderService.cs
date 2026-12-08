@@ -22,7 +22,7 @@ namespace RIMAPI.Services
                 }
 
                 var map = MapHelper.GetMapByID(request.MapId);
-                if (map == null) return ApiResult<BlueprintDto>.Fail($"Map {request.MapId} not found.");
+                if (map == null) return ApiResult<BlueprintDto>.NotFound($"Map {request.MapId} not found.");
 
                 // Normalize Coordinates (ensure min/max are correct regardless of A/B order)
                 int minX = Mathf.Min(request.PointA.X, request.PointB.X);
@@ -99,7 +99,7 @@ namespace RIMAPI.Services
                 if (request.Blueprint == null) return ApiResult.Fail("Blueprint is null");
 
                 var map = MapHelper.GetMapByID(request.MapId);
-                if (map == null) return ApiResult.Fail($"Map {request.MapId} not found.");
+                if (map == null) return ApiResult.NotFound($"Map {request.MapId} not found.");
 
                 int anchorX = request.Position.X;
                 int anchorZ = request.Position.Z;
@@ -178,7 +178,7 @@ namespace RIMAPI.Services
                 if (request.Blueprint == null) return ApiResult.Fail("Blueprint is null");
 
                 var map = MapHelper.GetMapByID(request.MapId);
-                if (map == null) return ApiResult.Fail($"Map {request.MapId} not found.");
+                if (map == null) return ApiResult.NotFound($"Map {request.MapId} not found.");
 
                 int anchorX = request.Position.X;
                 int anchorZ = request.Position.Z;
@@ -244,7 +244,7 @@ namespace RIMAPI.Services
             try
             {
                 var map = MapHelper.GetMapByID(request.MapId);
-                if (map == null) return ApiResult<CheckZoneResultDto>.Fail($"Map {request.MapId} not found.");
+                if (map == null) return ApiResult<CheckZoneResultDto>.NotFound($"Map {request.MapId} not found.");
 
                 if (request.PointA == null || request.PointB == null)
                     return ApiResult<CheckZoneResultDto>.Fail("PointA and PointB are required.");

@@ -33,7 +33,7 @@ namespace RIMAPI.Services
             var map = MapHelper.GetMapByID(request.MapId);
             if (map == null)
             {
-                return ApiResult<GrowingZoneDto>.Fail($"Map not found: {request.MapId}");
+                return ApiResult<GrowingZoneDto>.NotFound($"Map not found: {request.MapId}");
             }
 
             var minX = Math.Min(request.PointA.X, request.PointB.X);
@@ -175,7 +175,7 @@ namespace RIMAPI.Services
                 var map = MapHelper.GetMapByID(body.MapId);
                 if (map == null)
                 {
-                    return ApiResult<List<ThingDto>>.Fail($"Map with ID {body.MapId} not found.");
+                    return ApiResult<List<ThingDto>>.NotFound($"Map with ID {body.MapId} not found.");
                 }
 
                 if (body.Position == null)
@@ -212,7 +212,7 @@ namespace RIMAPI.Services
             try
             {
                 var map = MapHelper.GetMapByID(mapId);
-                if (map == null) return ApiResult.Fail($"Map with ID {mapId} not found.");
+                if (map == null) return ApiResult.NotFound($"Map with ID {mapId} not found.");
 
                 // Fetch all corpses efficiently using the map's ThingLister
                 // ToList() is required because we are modifying the collection while iterating
@@ -244,7 +244,7 @@ namespace RIMAPI.Services
             try
             {
                 var map = MapHelper.GetMapByID(mapId);
-                if (map == null) return ApiResult.Fail($"Map with ID {mapId} not found.");
+                if (map == null) return ApiResult.NotFound($"Map with ID {mapId} not found.");
 
                 // "HaulableEver" covers almost all items (resources, weapons, apparel)
                 var items = map.listerThings.ThingsInGroup(ThingRequestGroup.HaulableEver);
@@ -289,7 +289,7 @@ namespace RIMAPI.Services
                     return ApiResult.Fail("PointA and PointB must be defined.");
 
                 var map = MapHelper.GetMapByID(request.MapId);
-                if (map == null) return ApiResult.Fail($"Map with ID {request.MapId} not found.");
+                if (map == null) return ApiResult.NotFound($"Map with ID {request.MapId} not found.");
 
                 // Create the rectangle defined by the two points
                 IntVec3 start = new IntVec3(request.PointA.X, 0, request.PointA.Z);
@@ -336,7 +336,7 @@ namespace RIMAPI.Services
                 }
 
                 var map = MapHelper.GetMapByID(request.MapId);
-                if (map == null) return ApiResult.Fail($"Map {request.MapId} not found.");
+                if (map == null) return ApiResult.NotFound($"Map {request.MapId} not found.");
 
                 int count = 0;
                 foreach (var posDto in request.Positions)
@@ -358,7 +358,7 @@ namespace RIMAPI.Services
             try
             {
                 var map = MapHelper.GetMapByID(request.MapId);
-                if (map == null) return ApiResult.Fail($"Map {request.MapId} not found.");
+                if (map == null) return ApiResult.NotFound($"Map {request.MapId} not found.");
 
                 IntVec3 start = new IntVec3(request.PointA.X, 0, request.PointA.Z);
                 IntVec3 end = new IntVec3(request.PointB.X, 0, request.PointB.Z);
@@ -401,7 +401,7 @@ namespace RIMAPI.Services
             try
             {
                 var map = MapHelper.GetMapByID(request.MapId);
-                if (map == null) return ApiResult.Fail($"Map {request.MapId} not found.");
+                if (map == null) return ApiResult.NotFound($"Map {request.MapId} not found.");
 
                 IntVec3 pos = new IntVec3(request.Position.X, 0, request.Position.Z);
                 if (!pos.InBounds(map)) return ApiResult.Fail("Position out of bounds.");
@@ -475,7 +475,7 @@ namespace RIMAPI.Services
             try
             {
                 var map = MapHelper.GetMapByID(mapId);
-                if (map == null) return ApiResult<FogGridDto>.Fail($"Map {mapId} not found.");
+                if (map == null) return ApiResult<FogGridDto>.NotFound($"Map {mapId} not found.");
 
                 int totalCells = map.cellIndices.NumGridCells;
                 FogGrid fogGrid = map.fogGrid;

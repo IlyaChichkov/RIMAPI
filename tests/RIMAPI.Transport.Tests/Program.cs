@@ -3,6 +3,7 @@ using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using RIMAPI.Http;
+using RIMAPI.Core;
 
 // Exercise the real transport without loading game reference assemblies.
 using var portReservation = new TcpListener(IPAddress.Loopback, 0);
@@ -11,11 +12,13 @@ var port = ((IPEndPoint)portReservation.LocalEndpoint).Port;
 portReservation.Stop();
 using var transport = new WatsonTransport("127.0.0.1", port);
 var releaseSse = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+var errorRouter = ErrorContractChecks.CreateRouter();
 transport.Start(context => _ = Handle(context));
 using var client = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{port}"), Timeout = TimeSpan.FromSeconds(10) };
 
 await CheckEcho("Live: normal + кириллица", "{\"file_name\":\"Baseline\"}", false);
 await CheckEcho("space + plus % &", "{\"chunked\":true}", true);
+await ErrorContractChecks.Run(client);
 using (var query = JsonDocument.Parse(await client.GetStringAsync("/echo?filter=word+word%2B")))
     Require(query.RootElement.GetProperty("filter").GetString() == "word word+", "Query decodes plus as space and percent-encoded plus literally");
 using (var empty = await client.PostAsync("/echo?filter=empty", null))
@@ -42,6 +45,11 @@ async Task Handle(RimApiContext context)
 {
     try
     {
+        if (context.Request.Url.AbsolutePath.StartsWith("/contract"))
+        {
+            await errorRouter.RouteRequest(context);
+            return;
+        }
         var response = context.Response;
         response.StatusCode = 200;
         if (context.Request.Url.AbsolutePath == "/sse")
@@ -89,8 +97,12 @@ static void Require(bool condition, string message)
 
 namespace RIMAPI.Core
 {
+    public enum LoggingLevels { DEBUG }
     public static class LogApi
     {
-        public static void Error(string message) => Console.Error.WriteLine(message);
+        public static void Error(string message) { }
+        public static void Warning(string message) { }
+        public static void Info(string message) { }
+        public static void Message(string message, LoggingLevels level = LoggingLevels.DEBUG) { }
     }
 }

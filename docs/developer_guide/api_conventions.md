@@ -41,15 +41,36 @@ Always check the `success` field. The `data` field is only present on endpoints 
 
 ### HTTP Status Codes
 
-Status codes are derived from error message content:
+Failures include an additive `error_code` field. Existing `success`, `errors`, `warnings` and `timestamp` fields remain available; successful responses omit `error_code`. HTTP status is explicit metadata, not inferred from message text.
 
-| Status | Condition |
-|--------|-----------|
-| 200 | `success: true` (with or without warnings) |
-| 400 | Error message contains "validation" |
-| 401 | Error message contains "unauthorized" |
-| 404 | Error message contains "not found" |
-| 500 | All other errors |
+```json
+{
+  "success": false,
+  "error_code": "not_found",
+  "errors": ["Pawn 42 does not exist"],
+  "warnings": [],
+  "timestamp": "2026-12-08T09:00:00Z"
+}
+```
+
+| Status | Error code | How to return it |
+|--------|------------|------------------|
+| 200 | omitted | `Ok(...)` or `Partial(...)` |
+| 400 | `validation_error` | `ValidationFail(reason)`, missing/invalid query parameters, malformed JSON |
+| 401 | `unauthorized` | `Fail(reason, HttpStatusCode.Unauthorized)` |
+| 403 | `forbidden` | `Fail(reason, HttpStatusCode.Forbidden)` |
+| 404 | `not_found` | `NotFound(reason)` or an unknown route |
+| 409 | `conflict` | `Fail(reason, HttpStatusCode.Conflict)` |
+| 500 | `internal_error` | `Fail(reason)` or an unexpected exception |
+| 501 | `not_implemented` | `Unimplemented()` |
+
+Both `ApiResult` and `ApiResult<T>` expose a `[JsonIgnore] StatusCode` property. `ResponseBuilder.SendError(response, statusCode, message)` honors the supplied status. Advanced callers can use `Fail(reason, statusCode, "custom_error_code")`; clients should tolerate unknown codes and retain the human-readable `errors` list for display.
+
+A thrown action whose message contains `not found`, `validation` or `unauthorized` still returns 500. A validation failure whose message contains `not found` returns 400. Text and localization never change the HTTP status.
+
+### Migrating error responses for RIMAPI 2.0
+
+The HTTP API remains under `/api/v1`. Clients can continue checking `success`, and may additionally branch on `error_code` rather than parsing `errors` strings. Services and extensions must replace `Fail("...not found...")` with `NotFound(...)` when they mean a missing resource; the original one-argument `Fail` method is retained and now always means an internal error. Validation uses `ValidationFail`, and other statuses must be provided explicitly.
 
 ## Request Bodies
 

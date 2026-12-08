@@ -43,7 +43,7 @@ namespace RIMAPI.Services
             Building building = BuildingHelper.FindBuildingByID(buildingId);
             if (building == null)
             {
-                return ApiResult.Fail($"Building not found: {buildingId}");
+                return ApiResult.NotFound($"Building not found: {buildingId}");
             }
 
             bool success = BuildingHelper.SetBuildingPower(building, powerOn);

@@ -126,13 +126,17 @@ Use `ApiResult<T>` (with data) or `ApiResult` (no data). `data` is omitted when 
 
 ### HTTP Status Codes
 
-| Status | Trigger |
-|--------|---------|
-| 200 | `success: true` |
-| 400 | Error message contains "validation" |
-| 401 | Error message contains "unauthorized" |
-| 404 | Error message contains "not found" |
-| 500 | All other errors |
+| Status | Trigger / error_code |
+|--------|----------------------|
+| 200 | `Ok` / `Partial`; no `error_code` |
+| 400 | `ValidationFail`, invalid/missing query parameters or malformed JSON / `validation_error` |
+| 401 / 403 | Explicit status / `unauthorized` / `forbidden` |
+| 404 | `NotFound` or unknown route / `not_found` |
+| 409 | Explicit conflict / `conflict` |
+| 500 | `Fail(reason)` or unexpected exception / `internal_error` |
+| 501 | `Unimplemented` / `not_implemented` |
+
+Use `Fail(reason, HttpStatusCode.SomeStatus)` for other statuses. `StatusCode` is not serialized; failed envelopes include an additive `error_code`. Never infer status from error text. Both generic and non-generic `ApiResult` retain their existing factory signatures.
 
 ### JSON Naming
 
