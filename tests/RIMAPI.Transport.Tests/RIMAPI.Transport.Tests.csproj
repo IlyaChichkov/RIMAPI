@@ -13,6 +13,7 @@
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/HttpContext/ResponceBuilder.cs" Link="ResponceBuilder.cs" />
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/HttpContext/ApiErrorCodes.cs" Link="ApiErrorCodes.cs" />
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/HttpContext/RequestParser.cs" Link="RequestParser.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/HttpContext/RimApiRequestExtensions.cs" Link="RimApiRequestExtensions.cs" />
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/HttpContext/QueryFilter.cs" Link="QueryFilter.cs" />
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/HttpContext/CorsUtil.cs" Link="CorsUtil.cs" />
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/Routing/Router.cs" Link="Router.cs" />
