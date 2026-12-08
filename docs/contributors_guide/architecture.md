@@ -15,7 +15,7 @@ RIMAPI is built around several key principles that guide its design:
 
 ```mermaid
     graph TB
-        A[HTTP Client] --> B[HTTP Transport<br/>HttpListener 1.5/1.6, Watson 1.7]
+        A[HTTP Client] --> B[HTTP Transport<br/>Watson, .NET 10]
         B --> C[Request Queue]
         C --> D[ApiServer]
         D --> E[Router]

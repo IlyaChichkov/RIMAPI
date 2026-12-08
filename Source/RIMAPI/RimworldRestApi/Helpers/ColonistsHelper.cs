@@ -11,11 +11,7 @@ namespace RIMAPI.Helpers
     {
         public static List<Pawn> GetColonistsList()
         {
-#if RIMWORLD_1_5
-            return PawnsFinder.AllMapsCaravansAndTravelingTransportPods_Alive_Colonists.ToList();
-#elif RIMWORLD_1_6 || RIMWORLD_1_7
             return PawnsFinder.AllMapsCaravansAndTravellingTransporters_Alive_Colonists.ToList();
-#endif
         }
 
         public static PawnDto GetSingleColonistDto(int pawnId)

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Net;
 using System.Threading.Tasks; // Required for Task
 using Newtonsoft.Json;
 using RIMAPI.Services;
@@ -117,7 +116,7 @@ namespace RIMAPI.Core
             catch (Exception ex)
             {
                 // Only log real errors, not normal disconnections
-                if (!(ex is HttpListenerException || ex is System.IO.IOException))
+                if (ex is not System.IO.IOException)
                     LogApi.Error($"[SSE] Connection error - {ex.Message}");
             }
             finally

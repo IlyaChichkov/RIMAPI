@@ -2,17 +2,21 @@
 
 This guide covers how to create RIMAPI extensions to add custom functionality, endpoints, and events to the API. Extensions allow other mods to seamlessly integrate with RIMAPI without modifying the core system.
 
+## Runtime requirements
+
+RIMAPI 2.0 targets RimWorld 1.7, .NET 10 and Harmony 3 only. Build extensions against `1.7/Assemblies/RIMAPI.dll` with `TargetFramework` set to `net10.0`. The existing `RimApiContext` interfaces and `/api/v1` routes are retained. For RimWorld 1.5/1.6, use RIMAPI 1.12.0 and matching legacy extension builds.
+
 ## Migrating to RIMAPI 1.12.0
 
-!!! warning "Breaking change for extension mods on RimWorld 1.5, 1.6 and 1.7"
+!!! warning "HTTP context migration introduced in RIMAPI 1.12.0"
     Rebuild extensions against RIMAPI 1.12.0. `IExtensionRouter` callbacks and controller methods now accept `RIMAPI.Http.RimApiContext` instead of `System.Net.HttpListenerContext`. This also changes request and response helper signatures.
 
 1. Add `using RIMAPI.Http;` and change handler parameters to `RimApiContext`.
 2. Replace `Request.InputStream` reads with `await context.Request.ReadBodyBytesAsync()`. Decode bytes with `context.Request.ContentEncoding` if needed, or use `await context.Request.ReadBodyAsync<MyDto>()` for JSON.
 3. Keep using `Request.QueryString`, `Request.Headers`, `Response.StatusCode` and RIMAPI's response helpers. For raw responses, set `Response.ContentType` and call `await context.Response.SendAsync(bytes)`; this sends and completes the response. For streaming, set `Response.SendChunked = true`, await `WriteChunkAsync(bytes)` for each chunk, and call `Close()` when finished.
-4. Build against the matching RIMAPI assembly: `1.5/Assemblies` or `1.6/Assemblies` for .NET Framework 4.7.2, `1.7/Assemblies` for .NET 10. The context API is shared across all three builds.
+4. For current releases, build against `1.7/Assemblies` using .NET 10.
 
-Do not cast the context to a transport-specific type. RimWorld 1.5/1.6 use HttpListener, while 1.7 uses Watson. HTTP clients continue to use the existing URLs and JSON formats.
+Do not cast the context to a transport-specific type. RIMAPI uses Watson on RimWorld 1.7. HTTP clients continue to use the existing URLs and JSON formats.
 
 ## Extension Architecture Overview
 

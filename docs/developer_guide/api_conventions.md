@@ -49,33 +49,21 @@ Status codes are derived from error message content:
 | 400 | Error message contains "validation" |
 | 401 | Error message contains "unauthorized" |
 | 404 | Error message contains "not found" |
-| 411 | POST request without `Content-Length` header on RimWorld 1.5/1.6 (see below) |
 | 500 | All other errors |
 
-## Content-Length Header Requirement
+## Request Bodies
 
-Always send a `Content-Length` header with `POST` requests. On RimWorld 1.5/1.6 the underlying .NET `HttpListener` rejects POST requests that omit this header with an HTTP 411 "Length Required" response. On RimWorld 1.7 RIMAPI runs on the Watson web server, which also accepts chunked request bodies.
+RIMAPI uses Watson on RimWorld 1.7. Requests with `Content-Length` and chunked request bodies are supported. Query-only POST endpoints can receive an empty body; endpoints with JSON input still validate their required fields.
 
-Even if the request body is empty or the endpoint only uses query parameters, you must send a body (an empty JSON object `{}` is sufficient).
+For JSON requests, set `Content-Type: application/json`. Most HTTP clients set `Content-Length` automatically. For example:
 
-Most HTTP clients handle this automatically:
-
-| Client | Behavior |
-|--------|----------|
-| Python `httpx` | Sends Content-Length automatically when `json=` is used |
-| Python `requests` | Sends Content-Length automatically when `json=` is used |
-| `curl` | Requires `-d '{}'` or `--data '{}'` to include a body |
-| JavaScript `fetch` | Sends Content-Length automatically with `body: JSON.stringify({})` |
-
-**Example with curl:**
 ```bash
-# This fails with 411 Length Required:
-curl -X POST http://localhost:8765/api/v1/research/target?name=Electricity
-
-# This works:
-curl -X POST -H "Content-Type: application/json" -d '{}' \
-  http://localhost:8765/api/v1/research/target?name=Electricity
+curl -X POST -H "Content-Type: application/json" \
+  -d '{"file_name":"Baseline","wait_for_write":true}' \
+  http://localhost:8765/api/v1/game/save
 ```
+
+The `411 Length Required` behavior of the old HttpListener transport applies only to legacy RimWorld 1.5/1.6 builds of RIMAPI 1.12.0 and earlier.
 
 ## JSON Naming Standard (`snake_case`)
 

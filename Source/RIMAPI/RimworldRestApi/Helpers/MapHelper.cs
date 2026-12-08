@@ -189,11 +189,7 @@ namespace RIMAPI.Helpers
 
         public static int GetMapTileId(Map map)
         {
-#if RIMWORLD_1_5
-            return map.Tile;
-#elif RIMWORLD_1_6 || RIMWORLD_1_7
             return map.Tile.tileId;
-#endif
             throw new Exception("Failed to get GetMapTileId for this rimworld version.");
         }
 
@@ -392,26 +388,6 @@ namespace RIMAPI.Helpers
         public static MapRoomsDto GetRooms(Map map)
         {
             var mapRooms = new MapRoomsDto();
-#if RIMWORLD_1_5
-            List<Room> allRooms = map.regionGrid.allRooms;
-            mapRooms = new MapRoomsDto
-            {
-                Rooms = allRooms
-                    .Select(s => new RoomDto
-                    {
-                        Id = s.ID,
-                        RoleLabel = s.GetRoomRoleLabel(),
-                        Temperature = s.Temperature,
-                        CellsCount = s.CellCount,
-                        TouchesMapEdge = s.TouchesMapEdge,
-                        IsPrisonCell = s.IsPrisonCell,
-                        IsDoorway = s.IsDoorway,
-                        ContainedBedsIds = s.ContainedBeds.Select(b => b.thingIDNumber).ToList(),
-                        OpenRoofCount = s.OpenRoofCount,
-                    })
-                    .ToList(),
-            };
-#elif RIMWORLD_1_6 || RIMWORLD_1_7
             var allRooms = map.regionGrid.AllRooms;
             mapRooms = new MapRoomsDto
             {
@@ -430,7 +406,6 @@ namespace RIMAPI.Helpers
                     })
                     .ToList(),
             };
-#endif
             return mapRooms;
         }
 

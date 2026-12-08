@@ -1,4 +1,3 @@
-#if RIMWORLD_1_7
 using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
@@ -99,8 +98,8 @@ namespace RIMAPI.Http
 
             public override string HttpMethod => _request.MethodRaw?.ToUpperInvariant() ?? _request.Method.ToString();
             public override Uri Url => _url;
-            // Watson's Query.Elements keeps values percent-encoded; HttpListener on 1.5/1.6 decodes them
-            // (UTF-8, '+' as space), so parse the raw query the same way.
+            // Watson's Query.Elements keeps values percent-encoded. Decode the raw query
+            // as form data (UTF-8, '+' as space) before controllers read it.
             public override NameValueCollection QueryString =>
                 _queryString ??= HttpUtility.ParseQueryString(_url.Query);
             public override NameValueCollection Headers => _request.Headers;
@@ -237,4 +236,3 @@ namespace RIMAPI.Http
         }
     }
 }
-#endif

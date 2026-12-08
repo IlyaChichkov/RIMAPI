@@ -115,7 +115,7 @@ namespace RIMAPI.Core
             if (ex == null) return false;
 
             // Common exceptions when client kills connection
-            if (ex is HttpListenerException || ex is ObjectDisposedException) return true;
+            if (ex is ObjectDisposedException) return true;
             if (ex is System.Net.Sockets.SocketException || ex is OperationCanceledException) return true;
 
             // IO Exceptions often happen during stream writing
