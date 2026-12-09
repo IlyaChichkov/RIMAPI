@@ -55,7 +55,8 @@ namespace RIMAPI.Core
             var path = NormalizePath(request.Url.AbsolutePath);
             var method = request.HttpMethod?.ToUpperInvariant() ?? "GET";
 
-            LogApi.Info($"Routing {method} {path}");
+            // Polling the log history must not itself generate a new log entry.
+            if (!IsLogRead(method, path)) LogApi.Info($"Routing {method} {path}");
 
             CorsUtil.WriteCors(request, response, _allowedOrigins);
             if (!CorsUtil.IsOriginAllowed(request, _allowedOrigins))
@@ -136,7 +137,7 @@ namespace RIMAPI.Core
         private async Task ExecuteRouteHandler(RouteMatch routeMatch, RimApiContext context)
         {
             var route = routeMatch.Route;
-            LogApi.Info($"Route matched: {route.Method} {route.PathPattern}");
+            if (!IsLogRead(route.Method, route.PathPattern)) LogApi.Info($"Route matched: {route.Method} {route.PathPattern}");
 
             try
             {
@@ -223,6 +224,9 @@ namespace RIMAPI.Core
                 $"Endpoint not found: {method} {path}"
             );
         }
+
+        private static bool IsLogRead(string method, string path) =>
+            (method == "GET" || method == "HEAD") && string.Equals(path, "/api/v1/dev/logs", StringComparison.OrdinalIgnoreCase);
 
         private static string NormalizePath(string path)
         {

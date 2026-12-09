@@ -36,5 +36,6 @@ For live game inspection, mod debugging, and automated testing, use the
 The skill is a development preview for upcoming RIMAPI 2.0 on RimWorld 1.7;
 its workflows discover the running API rather than assuming every planned
 feature exists. See its repository for installation and compatibility notes.
+For incremental game logs and exception stacks, use the [log cursor workflow](system.md#log-cursors-for-agents).
 
 If you are using an AI coding assistant or simply prefer to search through a single, monolithic document, you can view the [**Complete API Reference (All Endpoints)**](all.md) here.

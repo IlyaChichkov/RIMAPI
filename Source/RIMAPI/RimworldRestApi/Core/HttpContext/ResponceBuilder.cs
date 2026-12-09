@@ -163,6 +163,11 @@ namespace RIMAPI.Core
             await WriteResponse(response, statusCode, result);
         }
 
+        // Preserve the existing overloads for extensions. Log polling uses this
+        // overload so neither response payloads nor success traces feed the log.
+        public static Task SendApiResult<T>(RimApiResponse response, ApiResult<T> result, bool logResponse) =>
+            WriteResponse(response, DetermineStatusCode(result), result, logResponse);
+
         // Convenience methods for common scenarios
         public static async Task SendSuccess<T>(RimApiResponse response, T data)
         {
@@ -217,7 +222,8 @@ namespace RIMAPI.Core
         private static async Task WriteResponse(
             RimApiResponse response,
             HttpStatusCode statusCode,
-            object data
+            object data,
+            bool logResponse = true
         )
         {
             try
@@ -232,8 +238,11 @@ namespace RIMAPI.Core
                 var json = JsonConvert.SerializeObject(data, _jsonSettings);
 
                 // Log the response for debugging (truncate long responses)
-                var logJson = json.Length > 1000 ? json.Substring(0, 1000) + "..." : json;
-                LogApi.Message($"Response [{statusCode}]: {logJson}", LoggingLevels.DEBUG);
+                if (logResponse)
+                {
+                    var logJson = json.Length > 1000 ? json.Substring(0, 1000) + "..." : json;
+                    LogApi.Message($"Response [{statusCode}]: {logJson}", LoggingLevels.DEBUG);
+                }
 
                 // Convert the JSON string to bytes
                 var buffer = Encoding.UTF8.GetBytes(json);
@@ -242,7 +251,7 @@ namespace RIMAPI.Core
                 await response.SendAsync(buffer);
 
                 // Log success for debugging purposes
-                LogApi.Info($"Response sent - Status: {statusCode}, Length: {buffer.Length} bytes");
+                if (logResponse) LogApi.Info($"Response sent - Status: {statusCode}, Length: {buffer.Length} bytes");
             }
             catch (Exception ex)
             {

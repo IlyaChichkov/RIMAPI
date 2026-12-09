@@ -1,0 +1,86 @@
+title: '### :material-text-box-search: Game Logs'
+desc: Read recent diagnostics without access to the host filesystem.
+/api/v1/dev/logs:
+  desc: |-
+    Reads a non-destructive in-memory history of game, mod and engine logs, including
+    logged exceptions. Works at the main menu and during gameplay. Capture starts when
+    RIMAPI initializes; earlier startup output and old `Player.log` files are not imported.
+    It is independent of RIMAPI's own logging toggle and does not change game log settings.
+    The game's suppression of messages (for example `WarningOnce`) still applies.
+
+    | Query | Meaning |
+    |---|---|
+    | `after_id` | Exclusive non-negative 64-bit cursor; default 0 starts at the oldest retained entry. |
+    | `limit` | 1–500 records per page; default 100. |
+    | `level` | Optional `info`, `warning`, `error`, or comma-separated combination; case-insensitive. Exceptions/asserts are errors. |
+    | `filter` | Case-insensitive substring in message or stored stack trace, at most 512 characters. |
+    | `include_stack_trace` | Default false; true includes the stored stack string. Exception details may also be embedded in the message by the engine. |
+    | `session_id` | Optional opaque token from a previous response; reuse with the cursor to detect a game restart. |
+
+    Entries are ordered by ascending ID. `timestamp` is UTC at capture; `thread_id` is the
+    emitting managed thread. Stack availability depends on the engine's logging settings.
+    The buffer retains at most 2000 entries and 2,097,152 UTF-16 text units, evicting oldest
+    records when either bound is exceeded. Messages are capped at 16,384 text units and
+    stacks at 32,768; `message_truncated` / `stack_trace_truncated` identify clipping.
+
+    Use `next_after_id` for the next poll and keep the same filters while draining pages.
+    `has_more` means more matching records existed in this read's snapshot. After the last
+    page, the cursor advances to `latest_id`, including past records excluded by filters.
+    `oldest_id` / `latest_id` are 0 for an empty session. `retained_count` counts all retained
+    records, not only matches; `dropped_count` is the cumulative number evicted.
+    `cursor_lost` reports an unrecoverable history gap after the supplied cursor, including
+    an initial `after_id=0` when early records have already been evicted.
+
+    Save/load and API-server restarts retain the session and IDs. A game-process restart
+    creates a new `session_id`; a mismatched token returns 409 / `log_session_changed`.
+    Read again without the old token/cursor to begin the new session. Invalid queries or
+    a cursor ahead of the current session return 400 / `validation_error`.
+    Reading this endpoint does not generate normal routing or response logs.
+  method: GET
+  tags:
+  - Diagnostics
+  - Debug
+  curl: |-
+    **Example:**
+    ```bash
+    curl --get 'http://localhost:8765/api/v1/dev/logs' \
+      --data-urlencode 'level=warning,error' \
+      --data-urlencode 'filter=TestMod' \
+      --data-urlencode 'include_stack_trace=true' \
+      --data-urlencode 'limit=100'
+    ```
+  request: ''
+  response: |-
+    **Response:**
+    ```json
+    {
+      "success": true,
+      "data": {
+        "session_id": "b72dd125a5ca4b66a174b199a4dbe021",
+        "entries": [
+          {
+            "id": 43,
+            "timestamp": "2026-12-09T16:30:00Z",
+            "level": "error",
+            "message": "InvalidOperationException: test setup failed",
+            "stack_trace": "at TestMod.Check()",
+            "thread_id": 2,
+            "message_truncated": false,
+            "stack_trace_truncated": false
+          }
+        ],
+        "count": 1,
+        "oldest_id": 1,
+        "latest_id": 43,
+        "next_after_id": 43,
+        "has_more": false,
+        "cursor_lost": false,
+        "dropped_count": 0,
+        "capacity": 2000,
+        "retained_count": 43
+      },
+      "errors": [],
+      "warnings": [],
+      "timestamp": "2026-12-09T16:30:01Z"
+    }
+    ```

@@ -42,6 +42,7 @@ namespace RIMAPI
         /// </summary>
         public RIMAPI_Mod(ModContentPack content) : base(content)
         {
+            GameLogCapture.Initialize();
             Settings = GetSettings<RIMAPI_Settings>();
             InitializeHarmony();
         }

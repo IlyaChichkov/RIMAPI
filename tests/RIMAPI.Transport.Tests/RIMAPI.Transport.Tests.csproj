@@ -13,6 +13,12 @@
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/HttpContext/ResponceBuilder.cs" Link="ResponceBuilder.cs" />
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/HttpContext/ApiErrorCodes.cs" Link="ApiErrorCodes.cs" />
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/GameCompletionWaiter.cs" Link="GameCompletionWaiter.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/Debug/GameLogBuffer.cs" Link="GameLogBuffer.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Models/Diagnostics/GameLogDto.cs" Link="GameLogDto.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Services/System/GameLogService/IGameLogService.cs" Link="IGameLogService.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Services/System/GameLogService/GameLogService.cs" Link="GameLogService.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Controllers/System/GameLogController.cs" Link="GameLogController.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/Routing/EndpointDescriptionAttribute.cs" Link="EndpointDescriptionAttribute.cs" />
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Models/Game/GameStateDto.cs" Link="GameStateDto.cs" />
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Models/Camera/CameraDto.cs" Link="CameraDto.cs" />
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/HttpContext/RequestParser.cs" Link="RequestParser.cs" />
