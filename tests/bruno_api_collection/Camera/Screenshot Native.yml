@@ -10,7 +10,8 @@ http:
     type: json
     data: |-
       {
-        
+        "file_name": "RIMAPI_colony",
+        "hide_ui": true
       }
   auth: inherit
 

@@ -14,6 +14,7 @@
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/HttpContext/ApiErrorCodes.cs" Link="ApiErrorCodes.cs" />
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/GameCompletionWaiter.cs" Link="GameCompletionWaiter.cs" />
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Models/Game/GameStateDto.cs" Link="GameStateDto.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Models/Camera/CameraDto.cs" Link="CameraDto.cs" />
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/HttpContext/RequestParser.cs" Link="RequestParser.cs" />
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/HttpContext/RimApiRequestExtensions.cs" Link="RimApiRequestExtensions.cs" />
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/HttpContext/QueryFilter.cs" Link="QueryFilter.cs" />

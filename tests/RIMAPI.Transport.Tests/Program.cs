@@ -22,6 +22,7 @@ await CheckEcho("space + plus % &", "{\"chunked\":true}", true);
 await ErrorContractChecks.Run(client);
 await AccessControlChecks.Run(client);
 await GameCompletionChecks.Run();
+ScreenshotContractChecks.Run();
 using (var query = JsonDocument.Parse(await client.GetStringAsync("/echo?filter=word+word%2B")))
     Require(query.RootElement.GetProperty("filter").GetString() == "word word+", "Query decodes plus as space and percent-encoded plus literally");
 using (var empty = await client.PostAsync("/echo?filter=empty", null))
