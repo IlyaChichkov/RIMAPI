@@ -1,5 +1,6 @@
 ﻿using System;
 using RIMAPI.Core;
+using RIMAPI.Services;
 using Verse;
 
 namespace RIMAPI
@@ -82,6 +83,8 @@ namespace RIMAPI
         {
             if (!_serverInitialized || _apiServer == null)
                 return;
+
+            GameStateService.ProcessPendingCompletion();
 
             // 1. Process Requests
             _apiServer.ProcessQueuedRequests();

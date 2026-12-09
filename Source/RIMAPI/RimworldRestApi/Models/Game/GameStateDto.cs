@@ -16,6 +16,7 @@ namespace RIMAPI.Models
 
     public class NewGameStartRequestDto
     {
+        public bool WaitForCompletion { get; set; }
         public string StorytellerName { get; set; }
         public string DifficultyName { get; set; }
         public int MapSize { get; set; }

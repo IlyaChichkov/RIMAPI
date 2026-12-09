@@ -5,6 +5,12 @@ namespace RIMAPI.Models
         public string FileName { get; set; }
         public bool CheckVersion { get; set; }
         public bool SkipModMismatch { get; set; }
+        public bool WaitForCompletion { get; set; }
+    }
+
+    public class GameWaitRequestDto
+    {
+        public bool WaitForCompletion { get; set; }
     }
 
     public class GameSaveRequestDto

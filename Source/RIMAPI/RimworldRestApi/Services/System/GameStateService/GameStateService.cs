@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Net;
 using System.Threading.Tasks;
 using RIMAPI.Core;
 using RIMAPI.Helpers;
@@ -12,6 +13,53 @@ namespace RIMAPI.Services
     public class GameStateService : IGameStateService
     {
         private static readonly TimeSpan SaveWaitTimeout = TimeSpan.FromSeconds(120);
+        private static readonly TimeSpan GameCompletionTimeout = TimeSpan.FromSeconds(300);
+        private static volatile GameCompletionWaiter _pendingCompletion;
+
+        private static bool IsWaiting => _pendingCompletion != null && !_pendingCompletion.Task.IsCompleted;
+
+        private static GameCompletionWaiter BeginWait(string operation, string fileName = null)
+        {
+            if (IsWaiting) return null;
+            return _pendingCompletion = new GameCompletionWaiter(operation, fileName, Current.Game, GameCompletionTimeout);
+        }
+
+        private static ApiResult TransitionConflict() => ApiResult.Fail(
+            "Another start/load request is waiting for completion. Wait for its result before changing games.",
+            HttpStatusCode.Conflict);
+
+        private static ApiResult<GameStateDto> TypedFailure(ApiResult result) =>
+            ApiResult<GameStateDto>.Fail(result.Errors[0], result.StatusCode, result.ErrorCode);
+
+        // Lifecycle hooks may run inside the game's loading worker. They only record
+        // identity/completion; all readiness and game-state reads happen on the main thread.
+        internal static void NotifyGameInitialized(Game game, bool loaded) =>
+            _pendingCompletion?.GameInitialized(game, loaded);
+
+        internal static void NotifyGameInitializationFailed(Game game, Exception error) =>
+            _pendingCompletion?.GameInitializationFailed(game, error);
+
+        internal static void NotifyLoadFinished(string fileName, Exception error) =>
+            _pendingCompletion?.LoadFinished(fileName, Current.Game, error);
+
+        public static void ProcessPendingCompletion()
+        {
+            var pending = _pendingCompletion;
+            if (pending == null) return;
+            if (pending.Task.IsCompleted)
+            {
+                _pendingCompletion = null;
+                return;
+            }
+            // Do not inspect objects while an asynchronous long event is mutating them.
+            if (LongEventHandler.AnyEventNowOrWaiting) return;
+            try
+            {
+                pending.CheckReady(Current.Game, false, Current.ProgramState == ProgramState.Playing,
+                    Find.Maps?.Count ?? 0, GamePlayHelper.GetGameStateDto);
+            }
+            catch (Exception ex) { pending.Fail(ex.Message); }
+        }
 
         public ApiResult<GameStateDto> GetGameState()
         {
@@ -92,6 +140,8 @@ namespace RIMAPI.Services
                         $"Timed out after {SaveWaitTimeout.TotalSeconds:0} s waiting for the save to run; it may still complete.")));
                 LongEventHandler.ExecuteWhenFinished(() =>
                 {
+                    // A labelled synchronous event waits for its progress UI to render.
+                    // Keep confirmed saves on the game thread without that display gate.
                     LongEventHandler.QueueLongEvent(() =>
                     {
                         try
@@ -114,7 +164,7 @@ namespace RIMAPI.Services
                         {
                             completion.TrySetResult(ApiResult<GameSaveResultDto>.Fail($"Failed to save game: {ex.Message}"));
                         }
-                    }, "SavingLongEvent", false, null);
+                    }, null, false, null);
                     Messages.Message("Game saved as: " + saveName, MessageTypeDefOf.SilentInput);
                 });
             }
@@ -146,30 +196,12 @@ namespace RIMAPI.Services
 
         public ApiResult GameLoad(GameLoadRequestDto body)
         {
+            if (IsWaiting) return TransitionConflict();
             try
             {
-                if (body == null || string.IsNullOrWhiteSpace(body.FileName))
-                    return ApiResult.ValidationFail("file_name is required");
-                string filePath = GenFilePaths.FilePathForSavedGame(body.FileName);
-                if (!System.IO.File.Exists(filePath)) return ApiResult.NotFound($"Save file not found: {body.FileName}.rws");
-
-                LongEventHandler.ExecuteWhenFinished(() =>
-                {
-                    if (!body.CheckVersion)
-                    {
-                        GameDataSaveLoader.LoadGame(body.FileName);
-                    }
-                    else if (body.SkipModMismatch)
-                    {
-                        PreLoadUtility.CheckVersionAndLoad(filePath, ScribeMetaHeaderUtility.ScribeHeaderMode.Map,
-                            () => GameDataSaveLoader.LoadGame(body.FileName), skipOnMismatch: true);
-                    }
-                    else
-                    {
-                        GameDataSaveLoader.CheckVersionAndLoadGame(body.FileName);
-                    }
-                });
-
+                var invalid = ValidateLoad(body);
+                if (invalid != null) return invalid;
+                QueueLoad(body, null);
                 return ApiResult.Ok();
             }
             catch (Exception ex)
@@ -178,15 +210,63 @@ namespace RIMAPI.Services
             }
         }
 
-        public ApiResult GameDevQuickStart()
+        public Task<ApiResult<GameStateDto>> GameLoadAndWait(GameLoadRequestDto body)
         {
             try
             {
-                LongEventHandler.QueueLongEvent(() =>
+                var invalid = ValidateLoad(body);
+                if (invalid != null) return Task.FromResult(TypedFailure(invalid));
+                var pending = BeginWait("load", body.FileName);
+                if (pending == null) return Task.FromResult(TypedFailure(TransitionConflict()));
+                try { QueueLoad(body, pending); }
+                catch (Exception ex) { pending.Fail(ex.Message); }
+                return pending.Task;
+            }
+            catch (Exception ex)
+            {
+                return Task.FromResult(ApiResult<GameStateDto>.Fail($"Failed to load game: {ex.Message}"));
+            }
+        }
+
+        private static ApiResult ValidateLoad(GameLoadRequestDto body)
+        {
+            if (body == null || string.IsNullOrWhiteSpace(body.FileName))
+                return ApiResult.ValidationFail("file_name is required");
+            return File.Exists(GenFilePaths.FilePathForSavedGame(body.FileName)) ? null :
+                ApiResult.NotFound($"Save file not found: {body.FileName}.rws");
+        }
+
+        private static void QueueLoad(GameLoadRequestDto body, GameCompletionWaiter pending)
+        {
+            LongEventHandler.ExecuteWhenFinished(() =>
+            {
+                try
                 {
-                    Root_Play.SetupForQuickTestPlay();
-                    PageUtility.InitGameStart();
-                }, "GeneratingMap", true, GameAndMapInitExceptionHandlers.ErrorWhileGeneratingMap);
+                    Action load = () =>
+                    {
+                        pending?.MarkStarted();
+                        GameDataSaveLoader.LoadGame(body.FileName);
+                    };
+                    if (body.CheckVersion)
+                        PreLoadUtility.CheckVersionAndLoad(GenFilePaths.FilePathForSavedGame(body.FileName),
+                            ScribeMetaHeaderUtility.ScribeHeaderMode.Map, load, skipOnMismatch: body.SkipModMismatch);
+                    else load();
+                }
+                catch (Exception ex)
+                {
+                    if (pending == null) throw;
+                    pending?.Fail(ex.Message);
+                    LogApi.Error($"Failed to load game: {ex}");
+                }
+            });
+        }
+
+        public ApiResult GameDevQuickStart()
+        {
+            if (IsWaiting) return TransitionConflict();
+            try
+            {
+                QueueStart(Root_Play.SetupForQuickTestPlay, null);
                 return ApiResult.Ok();
             }
             catch (Exception ex) { return ApiResult.Fail(ex.Message); }
@@ -194,16 +274,46 @@ namespace RIMAPI.Services
 
         public ApiResult GameStart(NewGameStartRequestDto request)
         {
+            if (IsWaiting) return TransitionConflict();
             try
             {
-                LongEventHandler.QueueLongEvent(() =>
-                {
-                    GamePlayHelper.InitGameFromConfiguration(request);
-                    PageUtility.InitGameStart();
-                }, "GeneratingMap", true, GameAndMapInitExceptionHandlers.ErrorWhileGeneratingMap);
+                QueueStart(() => GamePlayHelper.InitGameFromConfiguration(request), null);
                 return ApiResult.Ok();
             }
             catch (Exception ex) { return ApiResult.Fail(ex.Message); }
+        }
+
+        public Task<ApiResult<GameStateDto>> GameDevQuickStartAndWait() =>
+            StartAndWait("devquick", Root_Play.SetupForQuickTestPlay);
+
+        public Task<ApiResult<GameStateDto>> GameStartAndWait(NewGameStartRequestDto request)
+        {
+            if (request == null) return Task.FromResult(ApiResult<GameStateDto>.ValidationFail("request body is required"));
+            return StartAndWait("start", () => GamePlayHelper.InitGameFromConfiguration(request));
+        }
+
+        private static Task<ApiResult<GameStateDto>> StartAndWait(string operation, Action initialize)
+        {
+            var pending = BeginWait(operation);
+            if (pending == null) return Task.FromResult(TypedFailure(TransitionConflict()));
+            try { QueueStart(initialize, pending); }
+            catch (Exception ex) { pending.Fail(ex.Message); }
+            return pending.Task;
+        }
+
+        private static void QueueStart(Action initialize, GameCompletionWaiter pending)
+        {
+            LongEventHandler.QueueLongEvent(() =>
+            {
+                pending?.MarkStarted();
+                initialize();
+                pending?.ExpectGame(Current.Game);
+                PageUtility.InitGameStart();
+            }, "GeneratingMap", true, ex =>
+            {
+                pending?.Fail(ex.Message);
+                GameAndMapInitExceptionHandlers.ErrorWhileGeneratingMap(ex);
+            });
         }
 
         public ApiResult<GameSettingsDto> GetCurrentSettings()

@@ -9,11 +9,13 @@
 - **Build and Packaging:** Debug and Release now both target RimWorld 1.7, with `Release-1.7` retained as an alias. Release packaging validates metadata and all runtime dependencies and excludes legacy assembly directories.
 
 ### Added
+- **Optional Game Completion Wait:** `POST /api/v1/game/load`, `/game/start` and `/game/start/devquick` accept optional JSON `wait_for_completion`. With `true`, the response contains the requested game's state after its initialization and all long-event finalization; an existing `Playing` session does not satisfy the wait. The wait ends after 300 seconds with HTTP 504 / `operation_timeout`, without cancelling the operation. Overlapping start/load calls return 409 while a completion request is pending. Omitting the field retains the immediate scheduling response; devquick still accepts an empty body.
 - **Configurable Browser Origins:** Mod Settings now exposes a persisted CORS allowlist. `*` keeps the existing dashboard behavior, an empty value denies browser origins, and a comma-separated origin list restricts both preflight and actual requests before handlers execute. Settings apply after a server restart.
 - **Debug Action Endpoints:** Added `GET /api/v1/dev/debug-actions` to list the debug actions (`LudeonTK.DebugActionAttribute`) of the game and every loaded mod, with an optional case-insensitive `filter`, and `POST /api/v1/dev/debug-actions/run?id=` to run a parameterless static action on the game thread. Action ids are stable across restarts. *(by @romangr)*
 - **Confirmed Saves:** `POST /api/v1/game/save` accepts an optional `wait_for_write` field. When it is `true`, the endpoint answers once the save has run, with the file's `path`, `bytes` and game `tick`, or fails when the game did not write the file. It stops waiting after 120 seconds and answers with a timeout error; the queued save is not cancelled. Without it the endpoint behaves as before. *(by @romangr)*
 
 ### Fixed
+- **Confirmed Saves Without Rendered UI:** `wait_for_write` saves no longer wait for the progress window to render before writing. The save remains a synchronous game-thread long event; non-waiting save behavior is retained.
 - **Query Parameters on RimWorld 1.7:** Query values are now URL-decoded on 1.7 as they are on 1.5/1.6. The Watson transport passed them on still percent-encoded, so a value with a space or other escaped character, such as `?filter=Live%3A%20host`, did not match. *(by @romangr)*
 - **Save Endpoint Docs:** The `POST /api/v1/game/save` example now sends `file_name` in the JSON body; the endpoint never read a `name` query parameter. *(by @romangr)*
 

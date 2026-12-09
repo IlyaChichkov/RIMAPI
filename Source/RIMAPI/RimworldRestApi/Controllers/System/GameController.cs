@@ -216,9 +216,19 @@ namespace RIMAPI.Controllers
         }
 
         [Post("/api/v1/game/load")]
+        [EndpointMetadata("Load a save; optionally wait_for_completion until the requested game is ready",
+            Notes = "JSON body: file_name, check_version, skip_mod_mismatch, wait_for_completion (default false). " +
+                "With wait_for_completion=true, return data containing GameStateDto after the requested save is initialized and long events finish. " +
+                "Waits at most 300 seconds; HTTP 504/operation_timeout does not cancel the load. Version/mod mismatch dialogs still require resolution.")]
+        [ResponseExample(typeof(ApiResponse<GameStateDto>))]
         public async Task GameLoad(RimApiContext context)
         {
             var body = await context.Request.ReadBodyAsync<GameLoadRequestDto>();
+            if (body != null && body.WaitForCompletion)
+            {
+                await context.SendJsonResponse(await _gameStateService.GameLoadAndWait(body));
+                return;
+            }
             var result = _gameStateService.GameLoad(body);
             await context.SendJsonResponse(result);
         }
@@ -240,16 +250,37 @@ namespace RIMAPI.Controllers
         }
 
         [Post("/api/v1/game/start/devquick")]
+        [EndpointMetadata("Start a quick test game; an optional JSON body can set wait_for_completion",
+            Notes = "An empty body retains the immediate scheduling response. Optional JSON: {\"wait_for_completion\":true}. " +
+                "When waiting, return GameStateDto in data after generation and long-event finalization. " +
+                "Waits at most 300 seconds; HTTP 504/operation_timeout does not cancel generation.")]
+        [ResponseExample(typeof(ApiResponse<GameStateDto>))]
         public async Task GameDevQuickStart(RimApiContext context)
         {
+            var body = await context.Request.ReadBodyAsync<GameWaitRequestDto>();
+            if (body != null && body.WaitForCompletion)
+            {
+                await context.SendJsonResponse(await _gameStateService.GameDevQuickStartAndWait());
+                return;
+            }
             var result = _gameStateService.GameDevQuickStart();
             await context.SendJsonResponse(result);
         }
 
         [Post("/api/v1/game/start")]
+        [EndpointMetadata("Start a configured game; optionally wait_for_completion until it is ready",
+            Notes = "Add optional wait_for_completion=true to the existing NewGameStartRequestDto JSON. " +
+                "When waiting, return GameStateDto in data after generation and long-event finalization; without it, retain the immediate response. " +
+                "Waits at most 300 seconds; HTTP 504/operation_timeout does not cancel generation.")]
+        [ResponseExample(typeof(ApiResponse<GameStateDto>))]
         public async Task GameStart(RimApiContext context)
         {
             var body = await context.Request.ReadBodyAsync<NewGameStartRequestDto>();
+            if (body != null && body.WaitForCompletion)
+            {
+                await context.SendJsonResponse(await _gameStateService.GameStartAndWait(body));
+                return;
+            }
             var result = _gameStateService.GameStart(body);
             await context.SendJsonResponse(result);
         }
