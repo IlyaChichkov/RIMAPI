@@ -1,5 +1,6 @@
 using System;
 using HarmonyLib;
+using RIMAPI.Services;
 using Verse;
 
 namespace RimworldRestApi.Hooks
@@ -40,8 +41,9 @@ namespace RimworldRestApi.Hooks
         [HarmonyPatch(typeof(Game), nameof(Game.LoadGame))]
         public static class GameLoadPatch
         {
-            static void Postfix()
+            static void Postfix(Game __instance)
             {
+                GameStateService.NotifyGameInitialized(__instance, loaded: true);
                 SendStateEvent("game_loaded", new
                 {
                     map_count = Find.Maps?.Count ?? 0,
@@ -55,14 +57,31 @@ namespace RimworldRestApi.Hooks
         [HarmonyPatch(typeof(Game), nameof(Game.InitNewGame))]
         public static class GameNewPatch
         {
-            static void Postfix()
+            static void Postfix(Game __instance)
             {
+                GameStateService.NotifyGameInitialized(__instance, loaded: false);
                 SendStateEvent("new_game_created", new
                 {
                     scenario = Find.Scenario?.name,
                     storyteller = Find.Storyteller?.def?.defName,
                     difficulty = Find.Storyteller?.difficultyDef?.defName
                 });
+            }
+
+            static Exception Finalizer(Game __instance, Exception __exception)
+            {
+                if (__exception != null) GameStateService.NotifyGameInitializationFailed(__instance, __exception);
+                return __exception;
+            }
+        }
+
+        [HarmonyPatch(typeof(SavedGameLoaderNow), nameof(SavedGameLoaderNow.LoadGameFromSaveFileNow))]
+        public static class SavedGameLoadCompletionPatch
+        {
+            static Exception Finalizer(string fileName, Exception __exception)
+            {
+                GameStateService.NotifyLoadFinished(fileName, __exception);
+                return __exception;
             }
         }
 

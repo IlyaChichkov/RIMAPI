@@ -716,47 +716,93 @@ desc: Этот контроллер обрабатывает общие игро
   method: POST
   csharp_method: GameSave
 /api/v1/game/load:
-  desc: Пытается загрузить состояние игры из файла сохранения с указанным именем.
+  desc: |-
+    Загружает сохранение `file_name`. Без `wait_for_completion` ответ подтверждает только постановку в очередь. С `true` ответ содержит состояние запрошенной игры после загрузки и завершения long events, включая паузу после загрузки. Предыдущая сессия Playing не считается завершением. Диалоги несовпадения версий или модов по-прежнему требуют решения. Через 300 секунд ожидание заканчивается HTTP 504 / `operation_timeout`; загрузка не отменяется и может завершиться позже. Не повторяйте запрос вслепую.
   curl: |-
     **Example:**
     ```bash
-    curl --request GET \
-    --url "http://localhost:8765/api/v1/game/load?name=MyApiSave"
+    curl --request POST --max-time 330 \
+      --url http://localhost:8765/api/v1/game/load \
+      --header 'Content-Type: application/json' \
+      --data '{"file_name":"MyApiSave","check_version":true,"wait_for_completion":true}'
     ```
-  request: ''
+  request: |-
+    **Request:**
+    ```json
+    {"file_name": "MyApiSave", "check_version": true, "skip_mod_mismatch": false, "wait_for_completion": true}
+    ```
   response: |-
-    **Response:**
+    **Response** (with `wait_for_completion`; without it, `data` is omitted):
     ```json
     {
         "success": true,
+        "data": {
+            "game_tick": 1,
+            "colony_wealth": 14279.2,
+            "colonist_count": 3,
+            "storyteller": "Cassandra",
+            "is_paused": true,
+            "program_state": "Playing",
+            "current_view": "Map",
+            "is_settings_open": false,
+            "is_mod_settings_open": false,
+            "map_count": 1
+        },
         "errors": [],
         "warnings": [],
-        "timestamp": "2025-12-20T10:01:00.000Z"
+        "timestamp": "2026-12-09T12:00:00Z"
     }
     ```
   method: POST
+  csharp_method: GameLoad
 /api/v1/game/start/devquick:
-  desc: Немедленно запускает новую игру, используя конфигурацию разработчика «быстрый старт», минуя выбор персонажей и места высадки. Это полезно для быстрого тестирования.
+  desc: |-
+    Создаёт быструю тестовую игру. JSON-тело необязательно: пустое тело или `wait_for_completion: false` сохраняет немедленный ответ о постановке в очередь. С `true` возвращает состояние новой игры после генерации карты и завершения всех long events. HTTP 504 / `operation_timeout` через 300 секунд не отменяет генерацию. Пока start/load ожидает завершения, другой start/load возвращает 409.
   curl: |-
     **Example:**
     ```bash
-    curl --request POST \
-    --url http://localhost:8765/api/v1/game/start/devquick
+    curl --request POST --max-time 330 \
+      --url http://localhost:8765/api/v1/game/start/devquick \
+      --header 'Content-Type: application/json' \
+      --data '{"wait_for_completion":true}'
     ```
-  request: ''
+  request: |-
+    **Request:**
+    ```json
+    {"wait_for_completion": true}
+    ```
   response: |-
-    **Response:**
+    **Response** (with `wait_for_completion`; without it, `data` is omitted):
     ```json
     {
         "success": true,
+        "data": {
+            "game_tick": 1,
+            "colony_wealth": 14279.2,
+            "colonist_count": 3,
+            "storyteller": "Cassandra",
+            "is_paused": true,
+            "program_state": "Playing",
+            "current_view": "Map",
+            "is_settings_open": false,
+            "is_mod_settings_open": false,
+            "map_count": 1
+        },
         "errors": [],
         "warnings": [],
-        "timestamp": "2025-12-20T10:02:00.000Z"
+        "timestamp": "2026-12-09T12:00:00Z"
     }
     ```
   method: POST
+  csharp_method: GameDevQuickStart
 /api/v1/game/start:
   desc: |-
+    Добавьте необязательное `wait_for_completion: true`, чтобы получить состояние
+    новой игры после генерации и завершения long events. Без поля или с `false`
+    сохраняется немедленный ответ. HTTP 504 / `operation_timeout` через 300 секунд
+    не отменяет генерацию. Пока запрос ожидает завершения, другой start/load
+    возвращает 409.
+
     Эта конечная точка запускает новую игру RimWorld с указанными
     параметрами конфигурации. Она инициализирует новый игровой мир с
     заданным рассказчиком, сложностью, настройками карты и параметрами
@@ -782,7 +828,7 @@ desc: Этот контроллер обрабатывает общие игро
   curl: |-
     **Example:**
     ```bash
-    curl --request POST \
+    curl --request POST --max-time 330 \
     --url http://localhost:8765/api/v1/game/start \
     --header 'Content-Type: application/json' \
     --data '{
@@ -797,7 +843,8 @@ desc: Этот контроллер обрабатывает общие игро
         "overall_rainfall": 2,
         "overall_temperature": 2,
         "overall_population": 2,
-        "landmark_density": 2
+        "landmark_density": 2,
+        "wait_for_completion": true
     }'
     ```
   request: |-
@@ -815,20 +862,34 @@ desc: Этот контроллер обрабатывает общие игро
         "overall_rainfall": 2,
         "overall_temperature": 2,
         "overall_population": 2,
-        "landmark_density": 2
+        "landmark_density": 2,
+        "wait_for_completion": true
     }
     ```
   response: |-
-    **Response:**
+    **Response** (with `wait_for_completion`; without it, `data` is omitted):
     ```json
     {
         "success": true,
+        "data": {
+            "game_tick": 1,
+            "colony_wealth": 14279.2,
+            "colonist_count": 3,
+            "storyteller": "Cassandra",
+            "is_paused": true,
+            "program_state": "Playing",
+            "current_view": "Map",
+            "is_settings_open": false,
+            "is_mod_settings_open": false,
+            "map_count": 1
+        },
         "errors": [],
         "warnings": [],
-        "timestamp": "2025-12-20T10:03:00.000Z"
+        "timestamp": "2026-12-09T12:00:00Z"
     }
     ```
   method: POST
+  csharp_method: GameStart
 /api/v1/game/settings:
   desc: |-
     Возвращает текущие настройки конфигурации игры. Эта конечная точка

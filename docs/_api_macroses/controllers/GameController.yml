@@ -715,47 +715,93 @@ desc: This controller handles the general game functions.
   method: POST
   csharp_method: GameSave
 /api/v1/game/load:
-  desc: Try to loads a game state from a save file with the specified name.
+  desc: |-
+    Loads the save named by `file_name`. Without `wait_for_completion`, the response only acknowledges scheduling. With `true`, it returns the requested game state after loading and long-event finalization, including pause-on-load actions. The old Playing session never satisfies the wait. Version/mod mismatch dialogs still need to be resolved. The wait ends after 300 seconds with HTTP 504 / `operation_timeout`; the load is not cancelled and may still finish. Do not blindly retry.
   curl: |-
     **Example:**
     ```bash
-    curl --request GET \
-    --url "http://localhost:8765/api/v1/game/load?name=MyApiSave"
+    curl --request POST --max-time 330 \
+      --url http://localhost:8765/api/v1/game/load \
+      --header 'Content-Type: application/json' \
+      --data '{"file_name":"MyApiSave","check_version":true,"wait_for_completion":true}'
     ```
-  request: ''
+  request: |-
+    **Request:**
+    ```json
+    {"file_name": "MyApiSave", "check_version": true, "skip_mod_mismatch": false, "wait_for_completion": true}
+    ```
   response: |-
-    **Response:**
+    **Response** (with `wait_for_completion`; without it, `data` is omitted):
     ```json
     {
         "success": true,
+        "data": {
+            "game_tick": 1,
+            "colony_wealth": 14279.2,
+            "colonist_count": 3,
+            "storyteller": "Cassandra",
+            "is_paused": true,
+            "program_state": "Playing",
+            "current_view": "Map",
+            "is_settings_open": false,
+            "is_mod_settings_open": false,
+            "map_count": 1
+        },
         "errors": [],
         "warnings": [],
-        "timestamp": "2025-12-20T10:01:00.000Z"
+        "timestamp": "2026-12-09T12:00:00Z"
     }
     ```
   method: POST
+  csharp_method: GameLoad
 /api/v1/game/start/devquick:
-  desc: Starts a new game immediately using the developer 'quick start' configuration, bypassing character selection and landing site choice. This is useful for rapid testing.
+  desc: |-
+    Starts a developer quick-test game. The JSON body is optional: an empty body or `wait_for_completion: false` retains the immediate scheduling response. With `true`, return the new game state only after map generation and all long-event finalization. HTTP 504 / `operation_timeout` after 300 seconds does not cancel generation. While a waiting start/load is pending, another start/load returns 409.
   curl: |-
     **Example:**
     ```bash
-    curl --request POST \
-    --url http://localhost:8765/api/v1/game/start/devquick
+    curl --request POST --max-time 330 \
+      --url http://localhost:8765/api/v1/game/start/devquick \
+      --header 'Content-Type: application/json' \
+      --data '{"wait_for_completion":true}'
     ```
-  request: ''
+  request: |-
+    **Request:**
+    ```json
+    {"wait_for_completion": true}
+    ```
   response: |-
-    **Response:**
+    **Response** (with `wait_for_completion`; without it, `data` is omitted):
     ```json
     {
         "success": true,
+        "data": {
+            "game_tick": 1,
+            "colony_wealth": 14279.2,
+            "colonist_count": 3,
+            "storyteller": "Cassandra",
+            "is_paused": true,
+            "program_state": "Playing",
+            "current_view": "Map",
+            "is_settings_open": false,
+            "is_mod_settings_open": false,
+            "map_count": 1
+        },
         "errors": [],
         "warnings": [],
-        "timestamp": "2025-12-20T10:02:00.000Z"
+        "timestamp": "2026-12-09T12:00:00Z"
     }
     ```
   method: POST
+  csharp_method: GameDevQuickStart
 /api/v1/game/start:
   desc: |-
+    Add optional `wait_for_completion: true` to return the new game state after
+    generation and all long events. Omit it or use `false` for the existing
+    immediate response. HTTP 504 / `operation_timeout` after 300 seconds does not
+    cancel generation. An overlapping start/load returns 409 while a waiting
+    request is pending.
+
     This endpoint starts a new RimWorld game with the specified
     configuration parameters. It initializes a new game world with
     the given storyteller, difficulty, map settings, and planet
@@ -781,7 +827,7 @@ desc: This controller handles the general game functions.
   curl: |-
     **Example:**
     ```bash
-    curl --request POST \
+    curl --request POST --max-time 330 \
     --url http://localhost:8765/api/v1/game/start \
     --header 'Content-Type: application/json' \
     --data '{
@@ -796,7 +842,8 @@ desc: This controller handles the general game functions.
         "overall_rainfall": 2,
         "overall_temperature": 2,
         "overall_population": 2,
-        "landmark_density": 2
+        "landmark_density": 2,
+        "wait_for_completion": true
     }'
     ```
   request: |-
@@ -814,20 +861,34 @@ desc: This controller handles the general game functions.
         "overall_rainfall": 2,
         "overall_temperature": 2,
         "overall_population": 2,
-        "landmark_density": 2
+        "landmark_density": 2,
+        "wait_for_completion": true
     }
     ```
   response: |-
-    **Response:**
+    **Response** (with `wait_for_completion`; without it, `data` is omitted):
     ```json
     {
         "success": true,
+        "data": {
+            "game_tick": 1,
+            "colony_wealth": 14279.2,
+            "colonist_count": 3,
+            "storyteller": "Cassandra",
+            "is_paused": true,
+            "program_state": "Playing",
+            "current_view": "Map",
+            "is_settings_open": false,
+            "is_mod_settings_open": false,
+            "map_count": 1
+        },
         "errors": [],
         "warnings": [],
-        "timestamp": "2025-12-20T10:03:00.000Z"
+        "timestamp": "2026-12-09T12:00:00Z"
     }
     ```
   method: POST
+  csharp_method: GameStart
 /api/v1/game/settings:
   desc: |-
     Retrieves the current game configuration settings. This endpoint

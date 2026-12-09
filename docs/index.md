@@ -27,4 +27,5 @@ RIMAPI is a powerful mod that adds a REST API server to RimWorld, allowing you t
 
 - [API Reference Overview](api/index.md)
 - [API Conventions](developer_guide/api_conventions.md)
+- [Agent skill — RIMAPI 2.0 preview](https://github.com/IlyaChichkov/rimapi-agent-skills/tree/develop)
 - [LLM Format (llms.txt)](llms-full.txt)

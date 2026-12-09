@@ -92,6 +92,36 @@ curl -X POST -H "Content-Type: application/json" \
 
 The `411 Length Required` behavior of the old HttpListener transport applies only to legacy RimWorld 1.5/1.6 builds of RIMAPI 1.12.0 and earlier.
 
+## Waiting for game transitions
+
+`POST /api/v1/game/load`, `/api/v1/game/start`, and `/api/v1/game/start/devquick`
+accept optional JSON `wait_for_completion` (default `false`). Add it to the
+existing load/start body; devquick accepts `{"wait_for_completion":true}` or
+an empty body. Without the flag, successful responses retain their existing
+scheduling acknowledgment and omit `data`.
+
+With `true`, HTTP 200 / `success: true` includes `data` shaped like
+`GET /api/v1/game/state`: `game_tick`, `program_state`, `map_count`, `is_paused`,
+and the other state fields. It describes the requested game after successful
+initialization and all pending long events, including pause-on-load
+finalization. A previous `Playing` session does not satisfy the wait. Start
+requires a generated map; load also supports a valid mapless/caravan game.
+
+The wait lasts at most **300 seconds**. HTTP **504** / `operation_timeout`
+means completion could not be established in time; it does not cancel the
+operation. Do not blindly repeat start/load after a timeout. Version/mod
+mismatch dialogs retain their normal behavior and may need user input. Loading
+errors produce failed responses; a missing save returns 404 before waiting.
+
+Another API start/load returns HTTP 409 / `conflict` while a completion request
+is pending, including calls without the wait flag. Read-only requests and SSE
+remain available. Await dependent transitions sequentially. An HTTP client
+timeout does not cancel an in-progress wait or the game operation.
+
+For `game/save`, use its existing `wait_for_write` contract instead: a confirmed
+save returns `path`, `bytes`, and `tick`; the maximum wait is 120 seconds.
+Paths returned by either the API or screenshots belong to the game's host.
+
 ## JSON Naming Standard (`snake_case`)
 
 All JSON request bodies and response payloads use **`snake_case`**. This is enforced by `SnakeCaseContractResolver` which converts C# `PascalCase` property names at the API boundary.
