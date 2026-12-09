@@ -101,6 +101,7 @@ namespace RIMAPI.Core
                 var services = new ServiceCollection();
 
                 // Register core services
+                services.AddSingleton<GameLogBuffer>(GameLogCapture.Buffer);
                 services.AddSingleton<RIMAPI_Settings>(Settings);
 
                 var cachingService = new CachingService(Settings);

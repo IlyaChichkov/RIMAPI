@@ -1,0 +1,15 @@
+info:
+  name: Game Logs
+  type: http
+  seq: 10
+
+http:
+  method: GET
+  url: "{{baseURL}}/api/v1/dev/logs?level=warning,error&include_stack_trace=true&limit=100"
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

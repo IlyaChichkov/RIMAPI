@@ -14,6 +14,7 @@ using var transport = new WatsonTransport("127.0.0.1", port);
 var releaseSse = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 var errorRouter = ErrorContractChecks.CreateRouter();
 var accessRouter = AccessControlChecks.CreateRouter();
+var gameLogRouter = GameLogChecks.CreateRouter();
 transport.Start(context => _ = Handle(context));
 using var client = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{port}"), Timeout = TimeSpan.FromSeconds(10) };
 
@@ -23,6 +24,7 @@ await ErrorContractChecks.Run(client);
 await AccessControlChecks.Run(client);
 await GameCompletionChecks.Run();
 ScreenshotContractChecks.Run();
+await GameLogChecks.Run(client);
 using (var query = JsonDocument.Parse(await client.GetStringAsync("/echo?filter=word+word%2B")))
     Require(query.RootElement.GetProperty("filter").GetString() == "word word+", "Query decodes plus as space and percent-encoded plus literally");
 using (var empty = await client.PostAsync("/echo?filter=empty", null))
@@ -57,6 +59,11 @@ async Task Handle(RimApiContext context)
         if (context.Request.Url.AbsolutePath.StartsWith("/contract"))
         {
             await errorRouter.RouteRequest(context);
+            return;
+        }
+        if (context.Request.Url.AbsolutePath.StartsWith("/api/v1/dev/logs"))
+        {
+            await gameLogRouter.RouteRequest(context);
             return;
         }
         var response = context.Response;
@@ -109,9 +116,11 @@ namespace RIMAPI.Core
     public enum LoggingLevels { DEBUG }
     public static class LogApi
     {
+        public static int InfoCount;
+        public static int MessageCount;
         public static void Error(string message) { }
         public static void Warning(string message) { }
-        public static void Info(string message) { }
-        public static void Message(string message, LoggingLevels level = LoggingLevels.DEBUG) { }
+        public static void Info(string message) { Interlocked.Increment(ref InfoCount); }
+        public static void Message(string message, LoggingLevels level = LoggingLevels.DEBUG) { Interlocked.Increment(ref MessageCount); }
     }
 }
