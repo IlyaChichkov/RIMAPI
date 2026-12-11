@@ -1,270 +1,115 @@
-# RIMAPI — AI Agent Guide
-
-RIMAPI is a RimWorld mod that embeds a REST API server directly into the game, exposing 120+ endpoints on `http://localhost:8765/` so external applications can read and interact with the colony in real-time.
-
-## Tech Stack
-
-- **Language:** C# targeting .NET 10 (RimWorld 1.7 only)
-- **Serialization:** Newtonsoft.Json 13.0 with a custom `SnakeCaseContractResolver`
-- **Patching:** Harmony 3 for runtime method hooks
-- **RimWorld versions:** 1.7 only; RIMAPI 1.12.0 is the last legacy release for 1.5/1.6
-- **Build configs:** `Debug`, `Release`, `Release-1.7` (release alias)
-
-## Repository Layout
-
-```
-RIMAPI/
-├── About/                        # Mod metadata (About.xml, Manifest.xml, preview.png)
-├── Source/RIMAPI/                # All C# source
-│   ├── RIMAPI_Mod.cs             # Entry point, settings UI
-│   ├── RIMAPI_GameComponent.cs   # Server lifecycle, tick processor
-│   ├── RIMAPI_Settings.cs        # User-configurable settings
-│   └── RimworldRestApi/
-│       ├── Core/                 # HTTP server, router, DI, caching, SSE, logging
-│       ├── Controllers/          # 25 controllers across 5 domains (thin — parse + respond only)
-│       ├── Services/             # Business logic; abstracts RimWorld's internal API
-│       ├── Models/               # DTOs — never expose RimWorld internals in responses
-│       ├── Hooks/                # Harmony patches that publish SSE events
-│       ├── Helpers/              # Reusable utility functions
-│       └── Camera/               # UDP camera streaming
-├── 1.7/Assemblies/               # Compiled DLL for RimWorld 1.7 (net10.0)
-├── Libraries/                    # Newtonsoft.Json.dll
-├── docs/                         # MkDocs documentation source
-│   ├── api/                      # Endpoint reference by domain
-│   ├── developer_guide/          # API conventions, extension guide, endpoint guide
-│   └── contributors_guide/       # Architecture, contributing, release flow
-├── tests/                        # Python integration scripts + Bruno API collection
-├── scripts/                      # bump_version.py, doc generation helpers
-├── RimApi.sln / RimApi.csproj    # Visual Studio solution
-└── CHANGELOG.md
-```
-
-## Architecture
-
-### Request Pipeline
-
-```
-HTTP Client
-  → Watson HTTP transport (background thread)
-  → Request Queue  (producer-consumer, thread-safe)
-  → ApiServer.ProcessQueuedRequests()  (main game thread)
-  → Router  (attribute-based pattern matching)
-  → Controller  (parse request, call service, return ApiResult)
-  → Service  (all RimWorld API access lives here)
-  → JSON response
-```
-
-All game-state mutations happen on the main thread automatically. Response latency depends on game frame rate and queue depth.
-
-Controllers, routers and extensions only see the server-agnostic `RimApiContext` / `RimApiRequest` / `RimApiResponse` (`Core/HttpContext/RimApiContext.cs`). `WatsonTransport` adapts the real server. On RimWorld 1.7 `System.Net.HttpListener` is backed by HTTP.sys on Windows and needs a URL reservation, so 1.7 uses Watson, which runs on its own `TcpListener`.
-
-### Dependency Injection
-
-Custom DI container (`ServiceCollection` + `ServiceProvider`). Singletons: `ApiServer`, `SseService`, `EventRegistry`. Controllers are transient. Constructor injection is used throughout.
-
-### Access settings
-
-`serverIP` defaults to `localhost`; `0.0.0.0` permits connections through other network interfaces. `allowedOrigins` is a comma-separated CORS allowlist (`*` retains unrestricted browser origins; empty denies browser origins). Server settings take effect after restart. The router checks origins before executing handlers and preflight requests, and responses vary by Origin. Non-browser clients without Origin are unaffected; CORS is not authentication.
-
-### Server-Sent Events (SSE)
-
-`SseService` broadcasts real-time game events (pawn death, incidents, map changes, etc.) to connected clients. Events are published from Harmony hooks in `Hooks/`. Extensions can publish custom events.
-
-### Extension System
-
-Other mods can add endpoints by implementing `IRimApiExtension`. The registry discovers implementations via reflection, isolates their errors, and registers their services and routes automatically.
-
-### Caching
-
-`CachingService` provides in-memory TTL caching with strategies: Absolute, Sliding, Never, GameTick-based. Priority levels: Low, Normal, High, Critical. Controllers call `CacheAwareResponseAsync(...)` for cached endpoints.
-
-## Coding Conventions
-
-### Controllers are thin
-
-Controllers only parse the request and return a response. All logic goes in services. No RimWorld API calls in controllers.
-
-```csharp
-// Good
-[Get("/api/v1/colonists")]
-public async Task GetColonists(RimApiContext context)
-{
-    var colonists = _colonistService.GetAll();
-    await context.WriteJsonAsync(ApiResult<List<ColonistDto>>.Ok(colonists));
-}
-```
-
-### Services abstract RimWorld
-
-Services own all interaction with RimWorld internals. Never let a DTO or controller touch `Verse.*` types directly — map everything to a DTO first.
-
-### Models (DTOs)
-
-- All DTOs live in `Source/RIMAPI/RimworldRestApi/Models/`
-- Organized by domain: `Pawns/`, `Game/`, `Map/`, `Items/`, `UI/`, `Camera/`, etc.
-- C# PascalCase properties auto-convert to `snake_case` JSON keys via `SnakeCaseContractResolver`
-- A few DTOs override this with explicit `[JsonProperty("key")]` (e.g. `WorkPriorityRequestDto`)
-
-### Helpers vs Services
-
-- **Helpers** contain stateless reusable code (pure functions, conversions)
-- **Services** orchestrate workflows and hold state/dependencies
-
-## API Conventions
-
-### Response Envelope
-
-Every response is wrapped:
-
-```json
-{
-  "success": true,
-  "data": { ... },
-  "errors": [],
-  "warnings": [],
-  "timestamp": "2026-03-21T23:26:03.876Z"
-}
-```
-
-Use `ApiResult<T>` (with data) or `ApiResult` (no data). `data` is omitted when null.
-
-### HTTP Status Codes
-
-| Status | Trigger / error_code |
-|--------|----------------------|
-| 200 | `Ok` / `Partial`; no `error_code` |
-| 400 | `ValidationFail`, invalid/missing query parameters or malformed JSON / `validation_error` |
-| 401 / 403 | Explicit status / `unauthorized` / `forbidden` |
-| 404 | `NotFound` or unknown route / `not_found` |
-| 409 | Explicit conflict / `conflict` |
-| 500 | `Fail(reason)` or unexpected exception / `internal_error` |
-| 501 | `Unimplemented` / `not_implemented` |
-
-Use `Fail(reason, HttpStatusCode.SomeStatus)` for other statuses. `StatusCode` is not serialized; failed envelopes include an additive `error_code`. Never infer status from error text. Both generic and non-generic `ApiResult` retain their existing factory signatures.
-
-### JSON Naming
-
-All keys use `snake_case`. Examples:
-
-| C# Property | JSON Key |
-|-------------|----------|
-| `MapId` | `map_id` |
-| `IsDrafted` | `is_drafted` |
-| `PlantDef` | `plant_def` |
-| `X`, `Y`, `Z` | `x`, `y`, `z` |
-
-### POST Requests
-
-Watson supports Content-Length and chunked bodies. Query-only POST endpoints accept empty bodies; endpoints with JSON input validate their required fields.
-
-### IDs
-
-Pawn, building, zone, and map IDs are **integers** (RimWorld's internal `thingIDNumber`).
-
-```json
-{ "pawn_id": 184 }   // correct
-{ "pawn_id": "184" } // wrong — deserializes as 0
-```
-
-### defNames
-
-RimWorld definition names are **case-sensitive**: `Plant_Potato`, `Electricity`, `Growing`.
-
-### Coordinates
-
-RimWorld uses 3D coords; Y is always `0` for ground level. Rectangular areas use `point_a` + `point_b`.
-
-```json
-{ "position": {"x": 120, "y": 0, "z": 130} }
-```
-
-### Query Parameters
-
-Query param names are **not** snake_cased — use the exact name from the `RequestParser` call in the controller.
-
-## Adding a New Endpoint
-
-1. **Create a DTO** in the appropriate `Models/` subdirectory.
-2. **Create a service interface + implementation** in `Services/<domain>/`.
-3. **Register the service** in `ApiServer.CreateDefaultServiceProvider()`.
-4. **Create or update a controller** in `Controllers/<domain>/`, inject the service, add a `[Get]`/`[Post]`/etc. method.
-5. **Update docs** in `docs/_api_macroses/controllers/<Controller>.yml` and its translations (required for release). Validate with `python scripts/docs/mkdocs_check_api.py`.
-
-Route attributes are discovered automatically — no manual registration needed.
-
-## Build & Versioning
-
-### Building
-
-Open `Source/RIMAPI/RimApi.sln`. Install the .NET 10 SDK and build with `Debug` or `Release`; `Release-1.7` is retained as a release alias. Every configuration targets RimWorld 1.7 and writes all runtime dependencies to `1.7/Assemblies/`. Legacy release configurations are rejected; there are no `RIMWORLD_*` compilation symbols.
-
-Package with `python scripts/package_release.py --version <version> --output dist`. The script validates mod metadata and all runtime DLLs and excludes older version directories.
-
-### Version Bump
-
-Never edit version strings manually. Run from the repo root:
-
-```bash
-python scripts/bump_version.py 1.9.1
-```
-
-This updates `About/About.xml`, `About/Manifest.xml`, `Source/RIMAPI/RimApi.csproj`, and doc metadata atomically.
-
-## Testing
-
-### Integration Tests (Python)
-
-Located in `tests/`. Require RIMAPI running in-game.
-
-```bash
-python tests/spawn_and_edit.py      # pawn creation & modification
-python tests/spawn_battle_test.py   # combat scenarios
-python tests/sse_debugger.py        # SSE event stream debug
-```
-
-### Bruno API Collection
-
-`tests/bruno_api_collection/` contains pre-configured HTTP requests for manual endpoint testing. The full collection should pass before any release.
-
-### Manual Checklist
-
-Before submitting a PR:
-1. Mod loads without errors in RimWorld
-2. API server starts on the configured port
-3. New endpoint responds with correct data and status codes
-4. A few existing endpoints still work (regression check)
-5. Error paths return proper 4xx/5xx responses
-
-## Release Process
-
-1. Finalize `CHANGELOG.md` — move `[Unreleased]` to the new version + date
-2. Run doc formatting/validation scripts in `scripts/docs/`
-3. Run `python scripts/bump_version.py <version>`
-4. Build for RimWorld 1.7 and validate the release ZIP
-5. Commit: `git commit -m "Release v1.9.1"` then `git tag -a v1.9.1 -m "Release v1.9.1"`
-6. Push commit and tag
-
-## Domain Map
-
-| Domain | Controllers | Key Services |
-|--------|-------------|-------------|
-| System | GameController, ThingsController, DevToolsController | IGameStateService, IGameDataService, IDevToolsService |
-| Colony | BillController, ResearchController, OrderController, TradeController, GameEventsController, BuilderController, ColonistsWorkController | IBillService, IResearchService, ITradeService, IIncidentService, IBuilderService |
-| Pawns | PawnController, PawnInfoController, PawnEditController, PawnJobController, PawnSocialController, PawnSpawnController | IColonistService, IPawnInfoService, IPawnEditService, IPawnJobService, IPawnSocialService, IPawnSpawnService |
-| World | MapController, GlobalMapController, FactionController | IMapService, IGlobalMapService, IFactionService, IBuildingService |
-| Client | UIController, CameraController, ImagesController, OverlayController, LearningController | IUIService, ICameraService, IImageService, IOverlayService, ILearningService |
-| AI | LordController | — |
-
-## Key Files
-
-| File | Purpose |
-|------|---------|
-| [Source/RIMAPI/RIMAPI_Mod.cs](Source/RIMAPI/RIMAPI_Mod.cs) | Mod entry point, Harmony init, settings UI |
-| [Source/RIMAPI/RIMAPI_GameComponent.cs](Source/RIMAPI/RIMAPI_GameComponent.cs) | Server lifecycle, request tick processor |
-| [Source/RIMAPI/RimworldRestApi/Core/ApiServer.cs](Source/RIMAPI/RimworldRestApi/Core/ApiServer.cs) | HTTP orchestration, DI setup, route registration |
-| [Source/RIMAPI/RimworldRestApi/Core/Routing/Router.cs](Source/RIMAPI/RimworldRestApi/Core/Routing/Router.cs) | Attribute-based routing |
-| [Source/RIMAPI/RimworldRestApi/Core/SSE/SseService.cs](Source/RIMAPI/RimworldRestApi/Core/SSE/SseService.cs) | Real-time event broadcasting |
-| [Source/RIMAPI/RimworldRestApi/Core/Caching/CachingService.cs](Source/RIMAPI/RimworldRestApi/Core/Caching/CachingService.cs) | TTL caching |
-| [docs/api/index.md](docs/api/index.md) | Master API endpoint reference |
-| [docs/developer_guide/api_conventions.md](docs/developer_guide/api_conventions.md) | Request/response standards |
-| [docs/contributors_guide/architecture.md](docs/contributors_guide/architecture.md) | Architecture diagrams and lifecycle flows |
+# RIMAPI project guide
+
+Read and follow [AGENTS.md](AGENTS.md) for repository workflow, implementation
+rules, validation commands, runtime testing and release boundaries. This file
+provides the project map and current API behavior; keep the two complementary.
+
+RIMAPI embeds an HTTP API into RimWorld so scripts, dashboards and agents can
+inspect and control a running game. The default address is
+`http://localhost:8765/`. Discover the current API with a single
+`GET /api/v1/docs?format=json`; use controller metadata and YAML reference docs
+for body fields and preconditions rather than assuming reflected parameters
+describe every request field.
+
+## Platform and repository map
+
+The upcoming 2.0 targets RimWorld 1.7, .NET 10, Harmony 3 and the Watson HTTP
+transport. JSON uses the bundled `Libraries/Newtonsoft.Json.dll` with
+`SnakeCaseContractResolver`; check the actual library before using newer APIs.
+RIMAPI 1.12.0 is the legacy release for RimWorld 1.5/1.6. Current metadata remains
+1.12.0 until release preparation; compatible endpoints remain under `/api/v1`.
+
+| Location | Purpose |
+|---|---|
+| `Source/RIMAPI/RimApi.sln`, `Source/RIMAPI/RimApi.csproj` | Solution and .NET 10 project |
+| `Source/RIMAPI/RIMAPI_Mod.cs` | Mod initialization, Harmony setup, settings UI |
+| `Source/RIMAPI/RIMAPI_GameComponent.cs` | Static server lifecycle and frame queue processing |
+| `Source/RIMAPI/RIMAPI_Settings.cs` | Persisted server/cache/logging settings |
+| `Source/RIMAPI/RimworldRestApi/Core/` | Transport, routing, DI, response envelopes, cache, SSE, logs and docs |
+| `Source/RIMAPI/RimworldRestApi/Controllers/` | Thin HTTP controllers grouped by domain |
+| `Source/RIMAPI/RimworldRestApi/BaseControllers/` | Runtime documentation controller |
+| `Source/RIMAPI/RimworldRestApi/Services/` | Game operations and their interfaces |
+| `Source/RIMAPI/RimworldRestApi/Models/` | Public request/response DTOs |
+| `Source/RIMAPI/RimworldRestApi/Helpers/`, `Hooks/`, `Camera/` | Game adapters, Harmony patches and camera streaming |
+| `1.7/Assemblies/` | Ignored build output for every supported configuration |
+| `About/`, `Languages/` | Mod metadata and translations |
+| `docs/_api_macroses/controllers/` | English API YAML and `ru/` translations |
+| `docs/api/` | MkDocs reference pages, templates and compact LLM index |
+| `scripts/docs/` | Strict YAML loading, generation and route consistency checks |
+| `tests/RIMAPI.Transport.Tests/` | Executable transport and regression checks |
+| `tests/test_package_release.py`, `tests/test_api_docs.py` | Packaging and documentation tests |
+| `tests/bruno_api_collection/` | Manual HTTP request collection |
+
+Use full paths under `Source/RIMAPI/RimworldRestApi/` for the abbreviated core
+paths below. Folder names do not always match namespaces or historical public
+type spellings.
+
+## Execution and extension model
+
+`Core/HttpContext/WatsonTransport.cs` adapts HTTP requests into `RimApiContext`.
+`Core/ApiServer.cs` queues them, and the persistent `RimApiServerProcess.Update()`
+calls `RIMAPI_GameComponent.ProcessServerQueues()` even at the main menu or on
+pause. A frame dispatches up to ten queued requests. The router checks CORS before
+handlers execute, then an attributed controller parses input and calls a service.
+Keep game reads/mutations on the game thread, including deferred operations.
+
+DI uses the repository's `ServiceCollection` / `ServiceProvider`. Controllers are
+transient; services can be singletons. `ApiServer` discovers matching service
+interfaces/implementations and also registers explicit instances. Inspect its
+registration code before adding a dependency. Extension discovery, endpoint
+registration and documentation must share the same `ExtensionRegistry` instance.
+
+Other mods implement `IRimApiExtension` to register services, routes and SSE events.
+Start with [creating_extensions.md](docs/developer_guide/creating_extensions.md).
+`Core/SSE/SseService.cs` publishes events through the event registry/publisher;
+Harmony hooks live in `Hooks/`.
+
+`Core/Caching/CachingService.cs` supports absolute, sliding, never and game-tick
+expiration. Response filtering must preserve cached objects. Cache keys must
+include selections; a game identity change invalidates colony data independently
+of tick equality. Disable response caching when observations must reflect each
+individual simulation step.
+
+## API contracts for agent workflows
+
+Regular JSON endpoints use `ApiResult` / `ApiResult<T>`: `success`, optional
+`data`, `errors`, `warnings`, `timestamp`, and `error_code` on failure. Streaming,
+image and documentation export routes can have their own content formats.
+`Core/HttpContext/ResponseBuilder.cs` contains result factories/serialization;
+`ApiErrorCodes.cs` defines default status mappings. Use
+`await context.SendJsonResponse(result)` in ordinary handlers.
+
+| Operation | Completion and failure behavior |
+|---|---|
+| `POST /api/v1/game/load`, `/api/v1/game/start`, `/api/v1/game/start/devquick` | Optional JSON `wait_for_completion`. Default/false acknowledges scheduling. True waits for the requested game's initialization and long events, then returns `GameStateDto`. A 300-second timeout returns 504 / `operation_timeout` without cancelling the underlying operation. Overlapping start/load requests return 409 while a completion wait is pending. |
+| `POST /api/v1/game/save` | Optional `wait_for_write`. True waits for the save event and confirms a written file with `path`, `bytes` and `tick`; timeout does not cancel the queued save. Without it, success acknowledges scheduling. |
+| `POST /api/v1/game/step` | Required JSON integer `ticks`, 1–60000. Requires a Playing game explicitly paused with `speed=0`, without blocking dialogs, long events or fast ecology. Executes normal ticks across frames and returns `start_tick`, `end_tick`, `ticks_advanced`, `is_paused`. Interruption or the 120-second timeout stops further ticking and returns partial data. While active, step/speed/save/start/load/menu/quit conflict with 409. |
+| `GET /api/v1/dev/debug-actions?filter=...` and `POST /api/v1/dev/debug-actions/run?id=...` | Discover stable IDs, then run eligible parameterless, non-generic static void `DebugActionType.Action` methods. Tools/targets are not runnable. Program state and DLC restrictions are checked at invocation; `is_runnable` alone does not guarantee availability now. |
+| `GET /api/v1/dev/logs` | Read bounded, non-destructive game/engine/mod history with optional stacks. Follow `next_after_id` while `has_more`, reuse `session_id`, and inspect `cursor_lost`/`dropped_count`. A process restart changes session (409 / `log_session_changed`); save/load and API restart retain it. Old Player.log contents are not imported. |
+| `/api/v1/camera/screenshot` and `/api/v1/camera/screenshot/native` | Require an available rendered map; unavailable rendering returns 503 / `capture_unavailable`, concurrent captures 409. Native success confirms scheduling, not completed disk writing. |
+
+The timeout semantics differ: start/load/save may still complete after a timeout;
+time stepping stops further work and reports progress. Never blindly retry a
+mutation after a timeout or lost response. A client disconnect does not cancel
+accepted ticks, and a tick stuck inside the game thread cannot be preempted.
+Read [API conventions](docs/developer_guide/api_conventions.md) for the full loop.
+
+Numeric queries use a decimal point regardless of host locale. IDs are integers;
+map IDs are `Map.uniqueID`, not list indexes. Discover them through `/api/v1/maps`.
+defNames are case-sensitive (`Plant_Potato`, `Equip`); ground coordinates use
+`{"x":120,"y":0,"z":130}`. Query names follow the exact controller parser names.
+
+`serverIP` defaults to `localhost`. `allowedOrigins` is a comma-separated CORS
+allowlist: `*` allows all browser origins, empty denies them. Both settings take
+effect on server restart. CORS is not authentication; clients without Origin are
+unaffected.
+
+## Further references
+
+- [API reference](docs/api/index.md) and [compact LLM index](docs/api/llms-compact.md).
+- [Endpoint guide](docs/contributors_guide/creating_endpoints.md) and
+  [architecture](docs/contributors_guide/architecture.md).
+- [Changelog](CHANGELOG.md) for implemented changes; local plans can include
+  proposals that have not been implemented. Verify behavior in source/runtime.
+- The separate `rimapi-agent-skills` repository contains client-side usage skills;
+  this repository's `AGENTS.md` governs development of the mod itself.
