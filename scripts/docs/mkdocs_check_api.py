@@ -2,6 +2,10 @@ import os
 import re
 import sys
 import yaml
+if __package__:
+    from .api_yaml import iter_endpoints, load_api_yaml
+else:
+    from api_yaml import iter_endpoints, load_api_yaml
 
 # Configuration paths
 CS_DIRS = [
@@ -18,7 +22,7 @@ ROUTE_REGEX = re.compile(
 
 
 def get_csharp_routes():
-    """Scans all C# files recursively and returns a dict of {controller: {path: method}}."""
+    """Return {controller: {method-qualified route: method}} without collapsing shared paths."""
     csharp_data = {}
     for cs_dir in CS_DIRS:
         if not os.path.exists(cs_dir):
@@ -38,7 +42,7 @@ def get_csharp_routes():
                 if matches:
                     routes = csharp_data.setdefault(controller_name, {})
                     for method, path in matches:
-                        routes[path] = method.upper()
+                        routes[f"{method.upper()} {path}"] = method.upper()
 
     return csharp_data
 
@@ -47,7 +51,9 @@ def _load_yaml_file(filepath):
     """Returns parsed YAML data or None on parse failure; prints the error."""
     with open(filepath, "r", encoding="utf-8") as f:
         try:
-            return yaml.safe_load(f)
+            data = load_api_yaml(f)
+            list(iter_endpoints(data))  # Validate qualified keys and method fields too.
+            return data
         except Exception as e:
             rel = os.path.relpath(filepath, YAML_DIR)
             print(f"❌ YAML ERROR in {rel}: {e}")
@@ -55,14 +61,8 @@ def _load_yaml_file(filepath):
 
 
 def _extract_routes(data):
-    """Given a parsed YAML dict, return {path: method} for all route keys."""
-    if not data:
-        return {}
-    return {
-        key: val.get("method", "GET").upper()
-        for key, val in data.items()
-        if isinstance(key, str) and key.startswith("/")
-    }
+    """Keep every (HTTP method, path), including GET and POST on one URL."""
+    return {f"{method} {path}": method for _, path, method, _ in iter_endpoints(data)}
 
 
 def get_yaml_routes():

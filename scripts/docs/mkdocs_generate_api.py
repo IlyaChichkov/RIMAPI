@@ -1,5 +1,10 @@
 import os
-import yaml
+import sys
+from pathlib import Path
+
+# MkDocs loads this hook by file path, without adding the project to sys.path.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from api_yaml import load_api_yaml, normalize_controller
 
 
 def define_env(env):
@@ -23,12 +28,12 @@ def define_env(env):
                     api_data[lang] = {"meta": {}, "controllers": {}}
 
                 with open(filepath, "r", encoding="utf-8") as f:
-                    content = yaml.safe_load(f)
+                    content = load_api_yaml(f)
 
                 if name == "_meta":
                     api_data[lang]["meta"] = content
                 else:
-                    api_data[lang]["controllers"][name] = content
+                    api_data[lang]["controllers"][name] = normalize_controller(content)
 
         # 2. Load the Translations from subdirectories (like /ja, /ru)
         for lang_folder in sorted(os.listdir(controllers_dir)):
@@ -48,12 +53,12 @@ def define_env(env):
                         filepath = os.path.join(lang_path, item)
 
                         with open(filepath, "r", encoding="utf-8") as f:
-                            content = yaml.safe_load(f)
+                            content = load_api_yaml(f)
 
                         if name == "_meta":
                             api_data[lang]["meta"] = content
                         else:
-                            api_data[lang]["controllers"][name] = content
+                            api_data[lang]["controllers"][name] = normalize_controller(content)
 
     # Register the multi-language dictionary to MkDocs
     env.variables["api_data"] = api_data

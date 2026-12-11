@@ -32,20 +32,22 @@
 
 {% for path, data in controller.items() %}
 {% if path.startswith('/') %}
+{% set route_path = data.path | default(path) %}
+{% set anchor = path | replace('/', '') | replace('-', '') | replace('{', '') | replace('}', '') | replace('#', '-') | lower %}
 ---
 
-<h4 id="{{ path | replace('/', '') | replace('-', '') | replace('{', '') | replace('}', '') | lower }}">
+<h4 id="{{ anchor }}">
 <div class="doc-api-container">
 <div class="doc-api-header">
 <div class="doc-api-method doc-api-method-{{ data.method | default('GET') | lower }}">{{ data.method | default('GET') | upper }}</div>
 <div class="doc-api-endpoint">
 <code>
 ```
-{{ path }}
+{{ route_path }}
 ```
 
 </code>
-<a class="headerlink" href="#{{ path | replace('/', '') | replace('-', '') | replace('{', '') | replace('}', '') | lower }}" title="Permanent link">¶</a>
+<a class="headerlink" href="#{{ anchor }}" title="Permanent link">¶</a>
 </div>
 </div>
 </div>
