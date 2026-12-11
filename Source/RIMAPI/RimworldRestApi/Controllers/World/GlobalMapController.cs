@@ -29,7 +29,7 @@ namespace RIMAPI.Controllers
                 "caravans",
                 () => Task.FromResult(_globalMapService.GetCaravans()),
                 expiration: TimeSpan.FromSeconds(3),
-                expirationType: CacheExpirationType.GameTick
+                expirationType: CacheExpirationType.Absolute
             );
         }
 
@@ -39,10 +39,10 @@ namespace RIMAPI.Controllers
             var id = RequestParser.GetIntParameter(context, "id");
             await _cachingService.CacheAwareResponseAsync(
                 context,
-                "caravans",
+                $"caravan_{id}_path",
                 () => Task.FromResult(_globalMapService.GetCaravanPath(id)),
                 expiration: TimeSpan.FromSeconds(1),
-                expirationType: CacheExpirationType.GameTick
+                expirationType: CacheExpirationType.Absolute
             );
         }
 
@@ -54,7 +54,7 @@ namespace RIMAPI.Controllers
                 "settlements",
                 () => Task.FromResult(_globalMapService.GetSettlements()),
                 expiration: TimeSpan.FromSeconds(10),
-                expirationType: CacheExpirationType.GameTick
+                expirationType: CacheExpirationType.Absolute
             );
         }
 
@@ -66,7 +66,7 @@ namespace RIMAPI.Controllers
                 "player_settlements",
                 () => Task.FromResult(_globalMapService.GetPlayerSettlements()),
                 expiration: TimeSpan.FromSeconds(10),
-                expirationType: CacheExpirationType.GameTick
+                expirationType: CacheExpirationType.Absolute
             );
         }
 
@@ -79,7 +79,7 @@ namespace RIMAPI.Controllers
                 "sites",
                 () => Task.FromResult(_globalMapService.GetSites()),
                 expiration: TimeSpan.FromSeconds(5),
-                expirationType: CacheExpirationType.GameTick
+                expirationType: CacheExpirationType.Absolute
             );
         }
 
@@ -139,10 +139,11 @@ namespace RIMAPI.Controllers
         [Get("/api/v1/world/grid/area")]
         public async Task GetWorldGridArea(RimApiContext context)
         {
-            if (!int.TryParse(context.Request.QueryString["tile_id"], out var tileId) ||
-                !float.TryParse(context.Request.QueryString["radius"], out var radius))
+            var tileId = RequestParser.GetIntParameter(context, "tile_id");
+            var radius = RequestParser.GetFloatParameter(context, "radius");
+            if (radius < 0)
             {
-                await ResponseBuilder.SendError(context.Response, HttpStatusCode.BadRequest, "Invalid parameters. 'tile_id' (int) and 'radius' (float) are required.");
+                await ResponseBuilder.SendError(context.Response, HttpStatusCode.BadRequest, "'radius' must be non-negative.");
                 return;
             }
 

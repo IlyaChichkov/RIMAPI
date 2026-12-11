@@ -24,7 +24,11 @@ namespace RIMAPI.Services
         public ApiResult<GrowingZoneDto> GetGrowingZoneById(int mapId, int zoneId)
         {
             var map = MapHelper.GetMapByID(mapId);
+            if (map == null)
+                return ApiResult<GrowingZoneDto>.NotFound($"Map not found: {mapId}");
             var result = FarmHelper.GetGrowingZoneById(map, zoneId);
+            if (result == null)
+                return ApiResult<GrowingZoneDto>.NotFound($"Growing zone not found: {zoneId}");
             return ApiResult<GrowingZoneDto>.Ok(result);
         }
 

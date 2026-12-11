@@ -83,39 +83,17 @@ namespace RIMAPI.Core
                         routeCount++;
                     }
 
-                    // Also check for specific HTTP method attributes
-                    var getAttr = method.GetCustomAttribute<GetAttribute>();
-                    if (getAttr != null)
-                    {
-                        RegisterRoute(controllerType, method, getAttr);
-                        routeCount++;
-                    }
-
-                    var postAttr = method.GetCustomAttribute<PostAttribute>();
-                    if (postAttr != null)
-                    {
-                        RegisterRoute(controllerType, method, postAttr);
-                        routeCount++;
-                    }
-
-                    var putAttr = method.GetCustomAttribute<PutAttribute>();
-                    if (putAttr != null)
-                    {
-                        RegisterRoute(controllerType, method, putAttr);
-                        routeCount++;
-                    }
-
-                    var deleteAttr = method.GetCustomAttribute<DeleteAttribute>();
-                    if (deleteAttr != null)
-                    {
-                        RegisterRoute(controllerType, method, deleteAttr);
-                        routeCount++;
-                    }
+                    // Get/Post/Put/Delete inherit RouteAttribute and are already included.
                 }
 
                 if (routeCount == 0)
                 {
-                    LogApi.Warning($"No routes found for controller: {controllerType.Name}");
+                    // Base/placeholder controllers legitimately declare no routes.
+                    // Warn only if attributes exist but their handlers could not register.
+                    if (controllerType.GetMethods().Any(m => m.GetCustomAttributes<RouteAttribute>().Any()))
+                        LogApi.Warning($"No routes found for controller: {controllerType.Name}");
+                    else
+                        LogApi.Message($"No routes declared by controller: {controllerType.Name}", LoggingLevels.DEBUG);
                 }
             }
             catch (Exception ex)
@@ -258,32 +236,7 @@ namespace RIMAPI.Core
                         );
                     }
 
-                    // Check specific HTTP method attributes
-                    var getAttr = method.GetCustomAttribute<GetAttribute>();
-                    if (getAttr != null)
-                    {
-                        routes.Add((controllerType.Name, method.Name, "GET", getAttr.Pattern));
-                    }
-
-                    var postAttr = method.GetCustomAttribute<PostAttribute>();
-                    if (postAttr != null)
-                    {
-                        routes.Add((controllerType.Name, method.Name, "POST", postAttr.Pattern));
-                    }
-
-                    var putAttr = method.GetCustomAttribute<PutAttribute>();
-                    if (putAttr != null)
-                    {
-                        routes.Add((controllerType.Name, method.Name, "PUT", putAttr.Pattern));
-                    }
-
-                    var deleteAttr = method.GetCustomAttribute<DeleteAttribute>();
-                    if (deleteAttr != null)
-                    {
-                        routes.Add(
-                            (controllerType.Name, method.Name, "DELETE", deleteAttr.Pattern)
-                        );
-                    }
+                    // Inherited HTTP attributes are already included above.
                 }
             }
 

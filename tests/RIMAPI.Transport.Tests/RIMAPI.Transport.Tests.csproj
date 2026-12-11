@@ -10,7 +10,7 @@
     <Reference Include="Newtonsoft.Json"><HintPath>../../Libraries/Newtonsoft.Json.dll</HintPath></Reference>
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/HttpContext/RimApiContext.cs" Link="RimApiContext.cs" />
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/HttpContext/WatsonTransport.cs" Link="WatsonTransport.cs" />
-    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/HttpContext/ResponceBuilder.cs" Link="ResponceBuilder.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/HttpContext/ResponseBuilder.cs" Link="ResponseBuilder.cs" />
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/HttpContext/ApiErrorCodes.cs" Link="ApiErrorCodes.cs" />
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/GameCompletionWaiter.cs" Link="GameCompletionWaiter.cs" />
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/Debug/GameLogBuffer.cs" Link="GameLogBuffer.cs" />
@@ -24,6 +24,13 @@
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/HttpContext/RequestParser.cs" Link="RequestParser.cs" />
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/HttpContext/RimApiRequestExtensions.cs" Link="RimApiRequestExtensions.cs" />
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/HttpContext/QueryFilter.cs" Link="QueryFilter.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/Caching/CachingService.cs" Link="CachingService.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/Caching/ICachingService.cs" Link="ICachingService.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Models/Server/ServerCacheDtos.cs" Link="ServerCacheDtos.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/Docs/DocumentationService.cs" Link="DocumentationService.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/BaseControllers/DocumentationController.cs" Link="DocumentationController.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Models/BuildingDto.cs" Link="BuildingDto.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Models/Common/PositionDto.cs" Link="PositionDto.cs" />
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/HttpContext/CorsUtil.cs" Link="CorsUtil.cs" />
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/Routing/Router.cs" Link="Router.cs" />
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/Routing/RouteAttribute.cs" Link="RouteAttribute.cs" />

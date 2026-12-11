@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.Specialized;
 using System.Linq;
 using System.Net;
 using System.Text;
@@ -23,14 +24,14 @@ namespace RIMAPI.Core
                 return input;
 
             var result = new StringBuilder();
-            result.Append(char.ToLower(input[0]));
+            result.Append(char.ToLowerInvariant(input[0]));
 
             for (int i = 1; i < input.Length; i++)
             {
                 if (char.IsUpper(input[i]))
                 {
                     result.Append('_');
-                    result.Append(char.ToLower(input[i]));
+                    result.Append(char.ToLowerInvariant(input[i]));
                 }
                 else
                 {
@@ -331,9 +332,22 @@ namespace RIMAPI.Core
             // Apply generic filtering if success and query parameters are present
             if (result.Success && result.Data != null && context.Request.QueryString.Count > 0)
             {
+                // Cached ApiResult instances are shared by later requests. Keep the
+                // filtered data and any filtering warnings local to this response.
+                result = new ApiResult<T>
+                {
+                    Success = result.Success,
+                    StatusCode = result.StatusCode,
+                    Data = result.Data,
+                    Errors = new List<string>(result.Errors),
+                    Warnings = new List<string>(result.Warnings),
+                    Timestamp = result.Timestamp,
+                };
                 try
                 {
-                    result.Data = (T)QueryFilter.ApplyToResult(result.Data, context.Request.QueryString);
+                    var filters = new NameValueCollection(context.Request.QueryString);
+                    foreach (var parameter in context.ParsedQueryParameters) filters.Remove(parameter);
+                    result.Data = (T)QueryFilter.ApplyToResult(result.Data, filters);
                 }
                 catch (Exception ex)
                 {

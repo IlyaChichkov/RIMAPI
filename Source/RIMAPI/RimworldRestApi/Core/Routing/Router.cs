@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using RIMAPI.Http;
@@ -271,18 +272,22 @@ namespace RIMAPI.Core
                 PathPattern = path;
                 Handler = handler;
 
-                // Convert route pattern to regex with named groups
-                // Supports both {param} and :param syntax
-                var regexPattern =
-                    "^"
-                    + Regex
-                        .Escape(path)
-                        .Replace("\\{", "(?<param_")
-                        .Replace("\\}", ">[^/]+)")
-                        .Replace("\\:", "(?<param_")
-                    + "$";
+                // Escape only literal spans. Regex.Escape does not escape '}' or
+                // ':', so replacing those escape sequences broke both templates.
+                var regexPattern = new StringBuilder("^");
+                int offset = 0;
+                foreach (Match parameter in Regex.Matches(path,
+                    @"\{([A-Za-z_][A-Za-z0-9_]*)\}|(?<=/):([A-Za-z_][A-Za-z0-9_]*)"))
+                {
+                    regexPattern.Append(Regex.Escape(path.Substring(offset, parameter.Index - offset)));
+                    var name = parameter.Groups[1].Success ? parameter.Groups[1].Value : parameter.Groups[2].Value;
+                    regexPattern.Append("(?<param_").Append(name).Append(">[^/]+)");
+                    offset = parameter.Index + parameter.Length;
+                }
+                regexPattern.Append(Regex.Escape(path.Substring(offset))).Append('$');
 
-                Pattern = new Regex(regexPattern, RegexOptions.IgnoreCase | RegexOptions.Compiled);
+                Pattern = new Regex(regexPattern.ToString(),
+                    RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
             }
         }
 

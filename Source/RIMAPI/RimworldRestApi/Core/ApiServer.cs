@@ -107,9 +107,9 @@ namespace RIMAPI.Core
                 var cachingService = new CachingService(Settings);
                 services.AddSingleton<ICachingService>(cachingService);
 
-                // Create and register ExtensionRegistry
-                var extensionRegistry = new ExtensionRegistry();
-                services.AddSingleton<ExtensionRegistry>(extensionRegistry);
+                // Discovery, endpoint registration and documentation must share
+                // the same registry. A second instance hides loaded extensions from DI.
+                services.AddSingleton<ExtensionRegistry>(_extensionRegistry);
 
                 // Create instances first to avoid any DI issues
                 var gameDataService = new GameDataService(cachingService);
@@ -222,7 +222,8 @@ namespace RIMAPI.Core
                 LogApi.Info("Initializing extensions...");
 
                 // Discover extensions automatically via reflection
-                _extensionRegistry.DiscoverExtensions();
+                if (!_extensionRegistry.IsInitialized)
+                    _extensionRegistry.DiscoverExtensions();
 
                 // Register extension events
                 _extensionRegistry.RegisterExtensionEvents(_eventRegistry);
