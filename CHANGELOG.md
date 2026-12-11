@@ -1,6 +1,8 @@
 # Changelog
 ## [Unreleased]
 
+## v2.0.0 - 2026-12-11
+
 ### Breaking
 - **RimWorld 1.7 Only:** The upcoming RIMAPI 2.0 targets .NET 10, Watson and Harmony 3. Support for RimWorld 1.5/1.6, the HttpListener transport and conditional compatibility code have been removed. Use RIMAPI 1.12.0 for those older game versions. Existing `/api/v1` routes and extension HTTP context interfaces are retained.
 
@@ -17,6 +19,7 @@
 - **Confirmed Saves:** `POST /api/v1/game/save` accepts an optional `wait_for_write` field. When it is `true`, the endpoint answers once the save has run, with the file's `path`, `bytes` and game `tick`, or fails when the game did not write the file. It stops waiting after 120 seconds and answers with a timeout error; the queued save is not cancelled. Without it the endpoint behaves as before. *(by @romangr)*
 
 ### Fixed
+- **Release Preparation:** Version bumps preserve unrelated tool pins, validate all metadata before writing, and stage only changed release files. Corrected stale release instructions, README links and the update manifest branch.
 - **Cache Isolation:** Filtering a response no longer changes cached data for later clients, including nested collections and arrays. Game changes invalidate old colony data even when tick counters match. Definition selections have separate cache keys; caravan paths use a key per caravan, and world lists expire after their configured time. Cache type mismatches are misses, and unused hit ratios stay finite.
 - **Locale-Independent API:** Decimal queries, numeric filters, texture vector strings and JSON property names no longer depend on the host's language. Numeric queries reject non-finite values and overflow. Parsed request parameters no longer erase list responses by being reapplied as DTO filters.
 - **Routing and Discovery:** HTTP attributes register once, brace/colon path parameters match correctly, and the documentation export and extension-documentation routes are registered. Extension discovery and documentation share one registry; documentation resolves the actual extension ID independently of its display name. Normal startup no longer warns about a repeated discovery or controllers that declare no routes.
