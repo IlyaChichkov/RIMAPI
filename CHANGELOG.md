@@ -16,6 +16,11 @@
 - **Confirmed Saves:** `POST /api/v1/game/save` accepts an optional `wait_for_write` field. When it is `true`, the endpoint answers once the save has run, with the file's `path`, `bytes` and game `tick`, or fails when the game did not write the file. It stops waiting after 120 seconds and answers with a timeout error; the queued save is not cancelled. Without it the endpoint behaves as before. *(by @romangr)*
 
 ### Fixed
+- **Cache Isolation:** Filtering a response no longer changes cached data for later clients, including nested collections and arrays. Game changes invalidate old colony data even when tick counters match. Definition selections have separate cache keys; caravan paths use a key per caravan, and world lists expire after their configured time. Cache type mismatches are misses, and unused hit ratios stay finite.
+- **Locale-Independent API:** Decimal queries, numeric filters, texture vector strings and JSON property names no longer depend on the host's language. Numeric queries reject non-finite values and overflow. Parsed request parameters no longer erase list responses by being reapplied as DTO filters.
+- **Routing and Discovery:** HTTP attributes register once, brace/colon path parameters match correctly, and the documentation export and extension-documentation routes are registered. Extension discovery and documentation share one registry; documentation resolves the actual extension ID independently of its display name. Normal startup no longer warns about a repeated discovery or controllers that declare no routes.
+- **Growing Zone Lookup:** The GET endpoint reads `zone_id` separately from `map_id`; missing maps and growing zones return 404 instead of 500 or an empty success.
+- **Documentation Corrections:** Shared GET/POST paths retain both entries in English/Russian reference pages and the compact index. Validation rejects duplicate YAML keys and checks each method/path pair. Fixed extension examples, broken links, stale documentation paths, spelling and deprecated emoji imports.
 - **Screenshots on RimWorld 1.7:** Unavailable rendering returns 503 / `capture_unavailable` instead of a successful black image. Captures wait for camera updates and a completed frame; `hide_ui` omits all OnGUI drawing while retaining map lighting and fog. Concurrent captures return 409, render resources are restored on failure, and native capture honors `hide_ui`, validates file names/position fields and handles an omitted body. English/Russian examples now match the actual request and data URI response. Native success still confirms scheduling rather than completed disk writing.
 - **Confirmed Saves Without Rendered UI:** `wait_for_write` saves no longer wait for the progress window to render before writing. The save remains a synchronous game-thread long event; non-waiting save behavior is retained.
 - **Query Parameters on RimWorld 1.7:** Query values are now URL-decoded on 1.7 as they are on 1.5/1.6. The Watson transport passed them on still percent-encoded, so a value with a space or other escaped character, such as `?filter=Live%3A%20host`, did not match. *(by @romangr)*
@@ -206,7 +211,7 @@ Update mod settings window
 
 ## v1.6.1
 
-Fix SSE in browsers: remove dublicate header "Allow-Origin" for SSE service
+Fix SSE in browsers: remove duplicate header "Allow-Origin" for SSE service
 
 ### Add Game State hooks
 
@@ -296,7 +301,7 @@ Small fixes
 
 ## v1.5.0
 
-Impliment API server launch at game menu screen (previously lauched when game map loaded).
+Implement API server launch at game menu screen (previously launched when game map loaded).
 
 Fix GetColonist, GetColonistDetailed output when colonist with Id not found to display error.
 
@@ -375,7 +380,7 @@ These changes are largely additive and designed to run alongside existing logic 
 
 Add examples and description for endpoints in documentation
 
-Insert them into auto generated api.md by macroses from api.yml
+Insert them into auto-generated api.md using macros from api.yml
 
 Add option to use json body for endpoints that accept parameters:
 - /api/v1/dev/console

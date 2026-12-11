@@ -25,7 +25,7 @@
            Text="RIMAPI targets RimWorld 1.7 only. Use Debug, Release or Release-1.7." />
   </Target>
 
-  <!-- Embed git hash into AssemblyInformationalVersion as "1.9.0+<hash>" -->
+  <!-- Embed git hash into AssemblyInformationalVersion as "<version>+<hash>" -->
   <Target Name="SetSourceRevisionId" BeforeTargets="AddSourceRevisionToInformationalVersion">
     <Exec Command="git rev-parse --short HEAD" ConsoleToMSBuild="true" IgnoreExitCode="true"
           WorkingDirectory="$(MSBuildProjectDirectory)">

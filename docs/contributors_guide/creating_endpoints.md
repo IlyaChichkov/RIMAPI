@@ -146,7 +146,12 @@ private void ConfigureServices(IServiceCollection services)
 
 ### 6. Document the Endpoint
 
-Finally, add an entry for your new endpoint in `docs/_endpoints_examples/examples.yml`. This makes it visible in the API documentation.
+Finally, add an entry for your new endpoint in its controller YAML under `docs/_api_macroses/controllers/`, and update the corresponding translations in the language subdirectories. This makes it visible in the API documentation. Run `python scripts/docs/mkdocs_check_api.py` to validate the routes and HTTP methods.
+
+When multiple HTTP methods share a URL, use unique keys such as
+`GET /api/v1/map/zone/growing` and `POST /api/v1/map/zone/growing`.
+Their `method` fields must match the key. Duplicate YAML keys are rejected
+because they silently discard documentation when read by ordinary YAML loaders.
 
 ```yaml
     "/api/v1/example":
@@ -245,4 +250,4 @@ curl --request POST \
 
 ## Next Steps
 - Explore the existing controllers and services to see more examples.
-- Check the [auto-generated API reference](../api.md) for existing endpoints.
+- Check the [API reference](../api/index.md) for existing endpoints.

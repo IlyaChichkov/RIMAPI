@@ -80,6 +80,12 @@ Both OPTIONS preflight and actual requests enforce the same allowlist. Disallowe
 
 ## Request Bodies
 
+Numeric query parameters use a decimal dot regardless of the host's language
+settings (for example, `radius=1.5`). Non-finite values such as `NaN` and
+`Infinity`, numeric overflow and thousands separators are rejected with HTTP 400.
+Parameters consumed by `RequestParser` select the requested data; they are not
+reapplied as generic filters on the returned DTOs.
+
 RIMAPI uses Watson on RimWorld 1.7. Requests with `Content-Length` and chunked request bodies are supported. Query-only POST endpoints can receive an empty body; endpoints with JSON input still validate their required fields.
 
 For JSON requests, set `Content-Type: application/json`. Most HTTP clients set `Content-Length` automatically. For example:

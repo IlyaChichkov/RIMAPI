@@ -13,7 +13,7 @@ RIMAPI is a RimWorld mod that embeds a REST API server directly into the game, e
 ## Repository Layout
 
 ```
-My_test_mod/
+RIMAPI/
 ├── About/                        # Mod metadata (About.xml, Manifest.xml, preview.png)
 ├── Source/RIMAPI/                # All C# source
 │   ├── RIMAPI_Mod.cs             # Entry point, settings UI
@@ -47,7 +47,7 @@ My_test_mod/
 HTTP Client
   → Watson HTTP transport (background thread)
   → Request Queue  (producer-consumer, thread-safe)
-  → ApiServer.ProcessTick()  (main Unity thread, ≤10 req/tick)
+  → ApiServer.ProcessQueuedRequests()  (main game thread)
   → Router  (attribute-based pattern matching)
   → Controller  (parse request, call service, return ApiResult)
   → Service  (all RimWorld API access lives here)
@@ -188,7 +188,7 @@ Query param names are **not** snake_cased — use the exact name from the `Reque
 2. **Create a service interface + implementation** in `Services/<domain>/`.
 3. **Register the service** in `ApiServer.CreateDefaultServiceProvider()`.
 4. **Create or update a controller** in `Controllers/<domain>/`, inject the service, add a `[Get]`/`[Post]`/etc. method.
-5. **Update docs** in `docs/_endpoints_examples/examples.yml` (required for release).
+5. **Update docs** in `docs/_api_macroses/controllers/<Controller>.yml` and its translations (required for release). Validate with `python scripts/docs/mkdocs_check_api.py`.
 
 Route attributes are discovered automatically — no manual registration needed.
 
