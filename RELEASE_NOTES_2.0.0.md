@@ -34,6 +34,9 @@ Existing HTTP routes remain under `/api/v1`.
 - Response filtering preserves cached data; loading a different game invalidates
   colony caches even at the same tick. Numeric queries and JSON names are
   independent of host locale.
+- Caching and cache statistics logging default to disabled; the default cache
+  expiration is 60 seconds. Missing XML fields use these defaults, while
+  explicitly saved settings are retained.
 - Fixed growing-zone lookup, route templates, extension discovery/documentation
   and reference entries for paths supporting multiple HTTP methods.
 - Browser origins are configurable. CORS controls browser access; it does not
