@@ -21,9 +21,9 @@ namespace RIMAPI.Core
     /// standardized prefixes, and a single toggle to globally enable/disable logging.
     ///
     /// Usage:
-    ///     DebugLogging.IsLogging = true;
-    ///     DebugLogging.LoggingLevel = LoggingLevels.DEBUG;
-    ///     DebugLogging.Info("Hello world");
+    ///     LogApi.IsLogging = true;
+    ///     LogApi.LoggingLevel = LoggingLevels.DEBUG;
+    ///     LogApi.Info("Hello world");
     ///
     /// Note:
     /// Logging is completely suppressed unless IsLogging = true.

@@ -116,7 +116,7 @@ Extensions can register their own services using RIMAPI's DI container:
         services.AddSingleton<IMyConfigService, MyConfigService>();
         
         // Transient - new instance for each resolution
-        services.AddTransient<IMyExampleController, IMyExampleController>();
+        services.AddTransient<MyExampleController>();
     }
 ```
 
@@ -134,20 +134,21 @@ Extensions can consume core RIMAPI services through dependency injection:
 ```csharp
     public class MyService : IMyService
     {
-        private readonly ISseService _sseService;
+        private readonly IEventPublisher _eventPublisher;
         private readonly IGameStateService _gameState;
 
-        public MyService(ISseService sseService, IGameStateService gameState)
+        public MyService(IEventPublisher eventPublisher, IGameStateService gameState)
         {
-            _sseService = sseService;
+            _eventPublisher = eventPublisher;
             _gameState = gameState;
         }
 
         public void DoSomething()
         {
             // Use core RIMAPI services
-            var gameMode = _gameState.GetGameMode();
-            _sseService.PublishEvent("my-extension.action-completed", new { result = "success" });
+            var state = _gameState.GetGameState();
+            if (state.Success)
+                _eventPublisher.Publish("my-extension.action-completed", new { tick = state.Data.GameTick });
         }
     }
 ```
@@ -162,9 +163,10 @@ Extensions can define and publish their own SSE events:
     public void RegisterEvents(IEventRegistry eventRegistry)
     {
         // Register custom events
-        eventRegistry.RegisterEvent("my-extension.item-crafted");
-        eventRegistry.RegisterEvent("my-extension.quest-completed");
-        eventRegistry.RegisterEvent("my-extension.error-occurred");
+        eventRegistry.RegisterEventType("my-extension.item-crafted");
+        eventRegistry.RegisterEventType("my-extension.quest-completed");
+        eventRegistry.RegisterEventType("my-extension.error-occurred");
+        eventRegistry.RegisterEventType("my-extension.game-tick");
     }
 ```
 
@@ -186,10 +188,10 @@ Use the `IEventPublisher` to broadcast events to SSE clients:
         {
             _eventPublisher.Publish("my-extension.item-crafted", new
             {
-                itemId = item.ThingID,
+                itemId = item.thingIDNumber,
                 itemName = item.Label,
                 crafterName = crafter.Name.ToString(),
-                crafterId = crafter.Id.ToString(),
+                crafterId = crafter.thingIDNumber,
                 timestamp = DateTime.UtcNow
             });
         }
@@ -198,31 +200,23 @@ Use the `IEventPublisher` to broadcast events to SSE clients:
 
 ### Listening to Game Events
 
-Extensions can hook into RimWorld events and publish them as SSE events:
+Use a game component for periodic work, or Harmony patches for specific game
+methods. RimWorld's tick methods are not C# events to which you can subscribe:
 
 ```csharp
-    public class MyGameEventService
+    using System;
+    using Verse;
+
+    public class MyGameEventComponent : GameComponent
     {
-        private readonly IEventPublisher _eventPublisher;
+        public MyGameEventComponent(Game game) { }
 
-        public MyGameEventService(IEventPublisher eventPublisher)
-        {
-            _eventPublisher = eventPublisher;
-        }
-
-        public void Initialize()
-        {
-            // Hook into RimWorld events
-            Find.TickManager.TickManagerTick += OnGameTick;
-            Find.Storyteller.incidentQueue.IncidentQueueTick += OnIncidentQueued;
-        }
-
-        private void OnGameTick()
+        public override void GameComponentTick()
         {
             // Publish periodic events
             if (Find.TickManager.TicksGame % 60 == 0) // Every 60 ticks
             {
-                _eventPublisher.Publish("my-extension.game-tick", new
+                EventPublisherAccess.Publish("my-extension.game-tick", new
                 {
                     tick = Find.TickManager.TicksGame,
                     time = DateTime.UtcNow
@@ -337,14 +331,15 @@ All extension endpoints are automatically namespaced to prevent conflicts:
             services.AddSingleton<ICraftingService, CraftingService>();
             services.AddSingleton<ICraftingEventService, CraftingEventService>();
             services.AddTransient<IRecipeService, RecipeService>();
+            services.AddTransient<CraftingController>();
         }
 
         public void RegisterEvents(IEventRegistry eventRegistry)
         {
-            eventRegistry.RegisterEvent("crafting.recipe-started");
-            eventRegistry.RegisterEvent("crafting.recipe-completed");
-            eventRegistry.RegisterEvent("crafting.recipe-failed");
-            eventRegistry.RegisterEvent("crafting.materials-low");
+            eventRegistry.RegisterEventType("crafting.recipe-started");
+            eventRegistry.RegisterEventType("crafting.recipe-completed");
+            eventRegistry.RegisterEventType("crafting.recipe-failed");
+            eventRegistry.RegisterEventType("crafting.materials-low");
         }
 
         public void RegisterEndpoints(IExtensionRouter router)
@@ -421,19 +416,19 @@ RIMAPI provides error isolation to prevent one broken extension from affecting o
             try
             {
                 if (string.IsNullOrEmpty(recipeDefName))
-                    return ApiResult.BadRequest("Recipe definition name is required");
+                    return ApiResult<CraftingResult>.ValidationFail("Recipe definition name is required");
                     
                 var recipeDef = DefDatabase<RecipeDef>.GetNamed(recipeDefName, false);
                 if (recipeDef == null)
-                    return ApiResult.NotFound($"Recipe {recipeDefName} not found");
+                    return ApiResult<CraftingResult>.NotFound($"Recipe {recipeDefName} not found");
                     
                 // Business logic here
-                return ApiResult.Success(new CraftingResult { Success = true });
+                return ApiResult<CraftingResult>.Ok(new CraftingResult { Success = true });
             }
             catch (Exception ex)
             {
                 LogApi.Error($"Crafting failed for {recipeDefName}: {ex}");
-                return ApiResult.Error($"Crafting failed: {ex.Message}");
+                return ApiResult<CraftingResult>.Fail($"Crafting failed: {ex.Message}");
             }
         }
     }
@@ -443,13 +438,13 @@ RIMAPI provides error isolation to prevent one broken extension from affecting o
 
 ### Development Testing Checklist
 
-- [x] Extension is discovered and registered by RIMAPI
-- [x] Services are properly registered and resolvable
-- [x] Events are registered and can be published
-- [x] Endpoints respond correctly to HTTP requests
-- [x] Error handling works as expected
-- [x] No performance impact on the game
-- [x] Works alongside other popular mods
+- [ ] Extension is discovered and registered by RIMAPI
+- [ ] Services are properly registered and resolvable
+- [ ] Events are registered and can be published
+- [ ] Endpoints respond correctly to HTTP requests
+- [ ] Error handling works as expected
+- [ ] No unacceptable performance impact on the game
+- [ ] Works alongside the mods you intend to support
 
 ### Versioning
 
@@ -464,7 +459,7 @@ RIMAPI provides error isolation to prevent one broken extension from affecting o
 
 ## Next Steps
 
-- Explore [practical extension examples](examples/simple_extension.md)
-- Learn about [creating advanced endpoints](creating_endpoints.md)
-- Review [extension development best practices](best_practices.md)
-- Check the [auto-generated API reference](../api.md) for available core services
+- Start with the [minimal extension example](#minimal-extension-example).
+- Learn about [creating endpoints](../contributors_guide/creating_endpoints.md).
+- Review the [API conventions](api_conventions.md).
+- Check the [API reference](../api/index.md) for available endpoints.

@@ -145,8 +145,8 @@ The service layer abstracts RimWorld's internal API and provides clean, testable
 ### Current Service Structure
 
 !!! Internal
-    - **ISseService**: Real-time event management
-    - **IExtensionRegistry**: Extension discovery and management
+    - **SseService** / **IEventPublisher**: Real-time event management and publishing
+    - **ExtensionRegistry**: Extension discovery and management
     - **IDocumentationService**: API documentation generation
 
 !!! Game
@@ -200,4 +200,4 @@ Extensions can integrate at multiple levels:
 
 - Learn how to [create your first extension](../developer_guide/creating_extensions.md)
 - Learn how to [add new endpoints](../contributors_guide/creating_endpoints.md)
-- Check the [auto-generated API reference](../api.md)
+- Check the [API reference](../api/index.md)

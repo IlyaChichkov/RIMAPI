@@ -48,7 +48,7 @@ nav:
   - Capabilities:
     - Overview: capabilities/capabilities.md
   - Developers:
-    - API Convension: developer_guide/api_conventions.md
+    - API Conventions: developer_guide/api_conventions.md
     - Create extension: developer_guide/creating_extensions.md
   - Contributors:
     - Architecture: contributors_guide/architecture.md
@@ -119,8 +119,8 @@ markdown_extensions:
   - fenced_code
   - codehilite
   - pymdownx.emoji:
-      emoji_index: !!python/name:materialx.emoji.twemoji
-      emoji_generator: !!python/name:materialx.emoji.to_svg
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
   - admonition
   - attr_list
   - toc:

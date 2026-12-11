@@ -40,7 +40,7 @@ Thank you for your interest in contributing to RIMAPI! This guide provides every
     -   `Debug`, `Release` and the `Release-1.7` compatibility alias all target .NET 10 and write the mod and its dependencies to `1.7/Assemblies/`.
 
 4.  **Create a Feature Branch**:
-    -   Create a new branch for your changes. This keeps the `main` branch clean.
+    -   Create a new branch from `develop` for your changes.
         ```bash
         git checkout -b feature/your-awesome-feature
         ```
@@ -84,7 +84,7 @@ Before submitting your contribution, please test it thoroughly:
 
 Accurate documentation is as important as the code itself.
 
--   If you add or modify an endpoint, you **must** update the documentation in `docs/_endpoints_examples/examples.yml`.
+-   If you add or modify an endpoint, update its controller YAML in `docs/_api_macroses/controllers/` and the corresponding translations in its language subdirectories.
 -   If you add a major new feature, create or update a corresponding guide in the `docs/` directory.
 
 ## Submitting a Pull Request
