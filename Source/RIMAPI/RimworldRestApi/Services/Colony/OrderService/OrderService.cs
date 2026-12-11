@@ -16,7 +16,7 @@ public class OrderService : IOrderService
         }
 
         var map = MapHelper.GetMapByID(request.MapId);
-        if (map == null) return ApiResult.Fail($"Map with id: {request.MapId} not found");
+        if (map == null) return ApiResult.NotFound($"Map with id: {request.MapId} not found");
 
         IntVec3 start = new IntVec3(request.PointA.X, 0, request.PointA.Z);
         IntVec3 end = new IntVec3(request.PointB.X, 0, request.PointB.Z);

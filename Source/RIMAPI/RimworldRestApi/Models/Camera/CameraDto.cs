@@ -27,6 +27,7 @@ namespace RIMAPI.Models.Camera
         public float? CenterX { get; set; }
         public float? CenterZ { get; set; }
         public float? ZoomLevel { get; set; } // Typically 10 to 60
+        [JsonProperty("hide_ui")]
         public bool HideUI { get; set; } = true;
     }
 

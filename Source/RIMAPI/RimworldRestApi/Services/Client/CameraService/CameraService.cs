@@ -1,13 +1,15 @@
 using System;
 using System.Collections;
 using System.IO;
-using System.Reflection;
+using System.Net;
 using System.Threading.Tasks;
 using RIMAPI.CameraStreamer;
 using RIMAPI.Core;
 using RIMAPI.Models;
 using RIMAPI.Models.Camera;
 using UnityEngine;
+using UnityStubs.Rendering;
+using EngineApplication = Waylith.EngineApplication;
 using Verse;
 
 namespace RIMAPI.Services
@@ -32,93 +34,103 @@ namespace RIMAPI.Services
             return ApiResult.Ok();
         }
 
-        private static void SetScreenshotMode(bool state)
-        {
-            if (Find.UIRoot == null || Find.UIRoot.screenshotMode == null) return;
-            var handler = Find.UIRoot.screenshotMode;
+        // Services are transient; captures still share the game's camera and render state.
+        private const string CaptureUnavailableCode = "capture_unavailable";
+        private static bool captureInProgress;
+        internal static bool HideCaptureUI { get; private set; }
 
-#if RIMWORLD_1_6 || RIMWORLD_1_7
-            handler.Active = state;
-#else
-            // In 1.5, we must use Reflection to write to the private 'active' backing field
-            FieldInfo field = typeof(ScreenshotModeHandler).GetField("active", BindingFlags.NonPublic | BindingFlags.Instance);
-            if (field != null)
-            {
-                field.SetValue(handler, state);
-            }
-            else
-            {
-                // Fallback for auto-properties
-                PropertyInfo prop = typeof(ScreenshotModeHandler).GetProperty("Active", BindingFlags.Public | BindingFlags.Instance);
-                if (prop != null && prop.CanWrite)
-                {
-                    prop.SetValue(handler, state, null);
-                }
-            }
-#endif
+        private static MonoBehaviour CaptureHost => GameObject.Find("RimApi_ServerProcess").GetComponent<RimApiServerProcess>();
+
+        private sealed class FrameUnavailableException : InvalidOperationException
+        {
+            public FrameUnavailableException() : base("No readable rendered frame is available. Restore the game window and wake the host display, then retry.") { }
         }
 
-        private static void TakeNativeScreenshotDirect(string fileName)
+        private static string CaptureUnavailable()
         {
-            string folderPath = GenFilePaths.ScreenshotFolderPath;
+            if (Find.CurrentMap == null || Find.CameraDriver == null || Find.Camera == null)
+                return "Cannot take a screenshot. No map is currently loaded.";
+            if (!IsWindowPresenting() || ScreenCaptureBackend.Current == null)
+                return "No rendered frame is available. Restore the game window and wake the host display, then retry.";
+            return null;
+        }
 
-            DirectoryInfo dir = new DirectoryInfo(folderPath);
-            if (!dir.Exists)
-            {
-                dir.Create();
-            }
-
-            string fullPath = Path.Combine(folderPath, fileName + ".png");
-            ScreenCapture.CaptureScreenshot(fullPath);
+        private static bool IsWindowPresenting()
+        {
+            // Later 1.7 builds changed Window from GlfwWindow to IWindow. Avoid binding
+            // to the old getter signature in the reference assembly; older builds are
+            // checked again by the screen backend when the coroutine reads the frame.
+            object app = EngineApplication.Instance;
+            object window = app?.GetType().GetProperty("Window")?.GetValue(app);
+            return window?.GetType().GetProperty("ShouldPresent")?.GetValue(window) is not false;
         }
 
         public ApiResult<string> TakeNativeScreenshot(NativeScreenshotRequestDto request)
         {
-            if (Find.CurrentMap == null)
+            request ??= new NativeScreenshotRequestDto();
+            string fileName = string.IsNullOrEmpty(request.FileName) ? $"RIMAPI_{DateTime.Now.Ticks}" : request.FileName;
+            if (fileName.Length > 240 || fileName == "." || fileName == ".." ||
+                fileName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
+                fileName.IndexOfAny(new[] { '/', '\\', ':', '*', '?', '"', '<', '>', '|' }) >= 0)
+                return ApiResult<string>.ValidationFail("file_name must be a file name without a directory.");
+
+            bool hasPosition = request.CenterX.HasValue || request.CenterZ.HasValue || request.ZoomLevel.HasValue;
+            if (hasPosition && (!request.CenterX.HasValue || !request.CenterZ.HasValue || !request.ZoomLevel.HasValue ||
+                !float.IsFinite(request.CenterX.Value) || !float.IsFinite(request.CenterZ.Value) ||
+                !float.IsFinite(request.ZoomLevel.Value) || request.ZoomLevel.Value <= 0))
+                return ApiResult<string>.ValidationFail("center_x, center_z and a positive zoom_level must be supplied together with finite values.");
+
+            string unavailable = CaptureUnavailable();
+            if (unavailable != null)
+                return ApiResult<string>.Fail(unavailable, HttpStatusCode.ServiceUnavailable, CaptureUnavailableCode);
+            if (captureInProgress)
+                return ApiResult<string>.Fail("Another screenshot is in progress. Retry when it completes.", HttpStatusCode.Conflict);
+
+            captureInProgress = true;
+            try
             {
-                return ApiResult<string>.Fail("Cannot take a screenshot. No map is currently loaded.");
+                CaptureHost.StartCoroutine(NativeScreenshotRoutine(request, fileName));
+                return ApiResult<string>.Ok($"Native screenshot '{fileName}' queued successfully.");
             }
-
-            // Start a coroutine to handle the asynchronous screenshot delay
-            Find.CameraDriver.StartCoroutine(NativeScreenshotRoutine(request));
-
-            string savedName = string.IsNullOrEmpty(request.FileName) ? "Auto-generated" : request.FileName;
-            return ApiResult<string>.Ok($"Native screenshot '{savedName}' queued successfully.");
+            catch (Exception ex)
+            {
+                captureInProgress = false;
+                return ApiResult<string>.Fail(ex.Message);
+            }
         }
 
-        private IEnumerator NativeScreenshotRoutine(NativeScreenshotRequestDto request)
+        private IEnumerator NativeScreenshotRoutine(NativeScreenshotRequestDto request, string fileName)
         {
-            bool originalUIState = false;
-
-            // 1. Move the camera instantly
-            if (request.CenterX.HasValue && request.CenterZ.HasValue && request.ZoomLevel.HasValue)
+            try
             {
-                Vector3 targetPos = new Vector3(request.CenterX.Value, 0, request.CenterZ.Value);
-                Find.CameraDriver.SetRootPosAndSize(targetPos, request.ZoomLevel.Value);
-
-                // Yield for one frame to let the game engine render the new camera position
+                try
+                {
+                    if (request.CenterX.HasValue)
+                        Find.CameraDriver.SetRootPosAndSize(new Vector3(request.CenterX.Value, 0, request.CenterZ.Value), request.ZoomLevel.Value);
+                }
+                catch (Exception ex)
+                {
+                    Log.Error($"[RIMAPI] Failed to position native screenshot: {ex}");
+                    yield break;
+                }
+                // Let camera updates and map culling catch up with commands processed
+                // in this update before capturing the following rendered frame.
+                int requestedFrame = Time.frameCount;
+                do { yield return null; } while (Time.frameCount == requestedFrame);
+                HideCaptureUI = request.HideUI;
                 yield return new WaitForEndOfFrame();
+                try
+                {
+                    string unavailable = CaptureUnavailable();
+                    if (unavailable != null) throw new InvalidOperationException(unavailable);
+                    byte[] bytes = CaptureImage(new CameraScreenshotRequestDto { Format = "png", HideUI = request.HideUI }, out _, out _);
+                    string folder = GenFilePaths.ScreenshotFolderPath;
+                    Directory.CreateDirectory(folder);
+                    File.WriteAllBytes(Path.Combine(folder, fileName + ".png"), bytes);
+                }
+                catch (Exception ex) { Log.Error($"[RIMAPI] Failed to save native screenshot: {ex}"); }
             }
-
-            // 2. Hide UI
-            if (request.HideUI && Find.UIRoot != null)
-            {
-                originalUIState = Find.UIRoot.screenshotMode.Active;
-                SetScreenshotMode(true);
-            }
-
-            // Trigger the native screenshot tool
-            string fileName = string.IsNullOrEmpty(request.FileName) ? $"RIMAPI_{DateTime.Now.Ticks}" : request.FileName;
-            TakeNativeScreenshotDirect(fileName);
-
-            // WAIT for the frame to finish rendering so the screenshot actually captures!
-            yield return new WaitForEndOfFrame();
-
-            // 5. Restore UI
-            if (request.HideUI && Find.UIRoot != null)
-            {
-                SetScreenshotMode(originalUIState);
-            }
+            finally { HideCaptureUI = false; captureInProgress = false; }
         }
 
         public ApiResult MoveToPosition(int x, int y)
@@ -145,7 +157,7 @@ namespace RIMAPI.Services
 
                 var pawn = FindSpawnedPawn(map, pawnId);
                 if (pawn == null)
-                    return ApiResult.Fail($"Pawn {pawnId} not found on the current map.");
+                    return ApiResult.NotFound($"Pawn {pawnId} not found on the current map.");
 
                 Find.CameraDriver.JumpToCurrentMapLoc(pawn.Position);
             }
@@ -165,128 +177,65 @@ namespace RIMAPI.Services
             }
             return null;
         }
-        private static CameraScreenshotResponseDto CaptureScreenshotAsDto(CameraScreenshotRequestDto request)
+        private static byte[] CaptureImage(CameraScreenshotRequestDto request, out int width, out int height, bool directCamera = false)
         {
-            request = request ?? new CameraScreenshotRequestDto();
-
-            string format = (request.Format ?? "jpeg").ToLower();
-            int quality = Mathf.Clamp(request.Quality, 1, 100);
-
-            int targetWidth = request.Width ?? Screen.width;
-            int targetHeight = request.Height ?? Screen.height;
-
-            targetWidth = Mathf.Clamp(targetWidth, 16, 7680);
-            targetHeight = Mathf.Clamp(targetHeight, 16, 4320);
-
-            RenderTexture tempRT = RenderTexture.GetTemporary(targetWidth, targetHeight, 24, RenderTextureFormat.ARGB32);
-            RenderTexture flippedRT = null;
+            width = Mathf.Clamp(request.Width ?? Screen.width, 16, 7680);
+            height = Mathf.Clamp(request.Height ?? Screen.height, 16, 4320);
+            RenderTexture previous = RenderTexture.active;
+            RenderTexture target = null;
             Texture2D texture = null;
-
             try
             {
-                bool needsFlip = false;
-
-                // 1. SYNCHRONOUS UI HIDE (Direct Camera Render)
-                if (request.HideUI && Find.Camera != null)
+                target = RenderTexture.GetTemporary(width, height, 24, RenderTextureFormat.ARGB32);
+                if (directCamera && request.HideUI)
                 {
-                    // Hijack the main world camera. 
-                    // This natively renders right-side-up, so we DO NOT need to flip it later.
-                    RenderTexture oldTarget = Find.Camera.targetTexture;
-                    Find.Camera.targetTexture = tempRT;
-                    Find.Camera.Render();
-                    Find.Camera.targetTexture = oldTarget;
-
-                    needsFlip = false;
+                    // Retain the synchronous service method for extensions that render directly.
+                    var camera = Find.Camera;
+                    RenderTexture oldTarget = camera.targetTexture;
+                    try { camera.targetTexture = target; camera.Render(); }
+                    finally { camera.targetTexture = oldTarget; }
                 }
-                else
+                else if (ScreenCaptureBackend.Current?.TryCopyScreenInto(target) != true)
                 {
-                    // Capture the screen buffer (includes UI).
-                    // This grabs the raw display memory, which usually needs flipping.
-                    ScreenCapture.CaptureScreenshotIntoRenderTexture(tempRT);
-
-                    needsFlip = true;
+                    throw new FrameUnavailableException();
                 }
 
-                // 2. GPU Blit (Conditionally flip based on the render method)
-                flippedRT = RenderTexture.GetTemporary(targetWidth, targetHeight, 24, RenderTextureFormat.ARGB32);
-
-                if (needsFlip)
-                {
-                    // Invert the Y-axis for ScreenCapture
-                    Graphics.Blit(tempRT, flippedRT, new Vector2(1, -1), new Vector2(0, 1));
-                }
-                else
-                {
-                    // Copy exactly as-is for the Camera Render
-                    Graphics.Blit(tempRT, flippedRT);
-                }
-
-                // 3. Read the pixels from the processed texture
-                texture = new Texture2D(flippedRT.width, flippedRT.height, TextureFormat.RGB24, false);
-                RenderTexture.active = flippedRT;
-                texture.ReadPixels(new Rect(0, 0, flippedRT.width, flippedRT.height), 0, 0);
+                RenderTexture.active = target;
+                texture = new Texture2D(width, height, TextureFormat.RGB24, false);
+                texture.ReadPixels(new Rect(0, 0, width, height), 0, 0);
                 texture.Apply();
-                RenderTexture.active = null;
-
-                // 4. Encode based on requested format
-                byte[] imageBytes;
-                string actualFormat;
-
-                if (format == "png")
-                {
-                    imageBytes = texture.EncodeToPNG();
-                    actualFormat = "png";
-                }
-                else
-                {
-                    imageBytes = texture.EncodeToJPG(quality);
-                    actualFormat = "jpeg";
-                }
-
-                string base64String = Convert.ToBase64String(imageBytes);
-
-                var dto = new CameraScreenshotResponseDto
-                {
-                    Image = new ImageData
-                    {
-                        DataUri = $"data:image/{actualFormat};base64,{base64String}"
-                    },
-                    Metadata = new ImageMetadata
-                    {
-                        Format = actualFormat,
-                        Width = flippedRT.width,
-                        Height = flippedRT.height,
-                        SizeBytes = imageBytes.Length
-                    },
-                    GameContext = new GameContext
-                    {
-                        CurrentTick = Find.TickManager != null ? Find.TickManager.TicksGame : 0
-                    }
-                };
-
-                return dto;
+                return string.Equals(request.Format, "png", StringComparison.OrdinalIgnoreCase)
+                    ? texture.EncodeToPNG()
+                    : texture.EncodeToJPG(Mathf.Clamp(request.Quality, 1, 100));
             }
             finally
             {
-                // 5. Cleanup memory
-                if (tempRT != null) RenderTexture.ReleaseTemporary(tempRT);
-                if (flippedRT != null) RenderTexture.ReleaseTemporary(flippedRT);
+                RenderTexture.active = previous;
                 if (texture != null) UnityEngine.Object.Destroy(texture);
+                if (target != null) RenderTexture.ReleaseTemporary(target);
             }
+        }
+
+        private static CameraScreenshotResponseDto CaptureScreenshotAsDto(CameraScreenshotRequestDto request, bool directCamera = false)
+        {
+            byte[] imageBytes = CaptureImage(request, out int width, out int height, directCamera);
+            string format = string.Equals(request.Format, "png", StringComparison.OrdinalIgnoreCase) ? "png" : "jpeg";
+            return new CameraScreenshotResponseDto
+            {
+                Image = new ImageData { DataUri = $"data:image/{format};base64,{Convert.ToBase64String(imageBytes)}" },
+                Metadata = new ImageMetadata { Format = format, Width = width, Height = height, SizeBytes = imageBytes.Length },
+                GameContext = new GameContext { CurrentTick = Find.TickManager?.TicksGame ?? 0 }
+            };
         }
 
         public ApiResult<CameraScreenshotResponseDto> MakeScreenshot(CameraScreenshotRequestDto request)
         {
-            try
-            {
-                var dto = CaptureScreenshotAsDto(request);
-                return ApiResult<CameraScreenshotResponseDto>.Ok(dto);
-            }
-            catch (Exception ex)
-            {
-                Log.Error($"[RIMAPI] Failed to capture screenshot: {ex}");
-                return ApiResult<CameraScreenshotResponseDto>.Fail(ex.Message);
-            }
+            request ??= new CameraScreenshotRequestDto();
+            string unavailable = CaptureUnavailable();
+            if (unavailable != null)
+                return ApiResult<CameraScreenshotResponseDto>.Fail(unavailable, HttpStatusCode.ServiceUnavailable, CaptureUnavailableCode);
+            try { return ApiResult<CameraScreenshotResponseDto>.Ok(CaptureScreenshotAsDto(request, directCamera: true)); }
+            catch (Exception ex) { return ApiResult<CameraScreenshotResponseDto>.Fail(ex.Message); }
         }
 
         public ApiResult<StreamStatusDto> GetStreamStatus(ICameraStream stream)
@@ -336,133 +285,55 @@ namespace RIMAPI.Services
 
         public Task<ApiResult<CameraScreenshotResponseDto>> MakeScreenshotAsync(CameraScreenshotRequestDto request)
         {
-            var tcs = new TaskCompletionSource<ApiResult<CameraScreenshotResponseDto>>();
+            request ??= new CameraScreenshotRequestDto();
+            if (request.Format != null && !string.Equals(request.Format, "png", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(request.Format, "jpeg", StringComparison.OrdinalIgnoreCase) && !string.Equals(request.Format, "jpg", StringComparison.OrdinalIgnoreCase))
+                return Task.FromResult(ApiResult<CameraScreenshotResponseDto>.ValidationFail("format must be png, jpeg or jpg."));
+            string unavailable = CaptureUnavailable();
+            if (unavailable != null)
+                return Task.FromResult(ApiResult<CameraScreenshotResponseDto>.Fail(unavailable, HttpStatusCode.ServiceUnavailable, CaptureUnavailableCode));
+            if (captureInProgress)
+                return Task.FromResult(ApiResult<CameraScreenshotResponseDto>.Fail("Another screenshot is in progress. Retry when it completes.", HttpStatusCode.Conflict));
 
-            if (Find.CurrentMap == null || Find.CameraDriver == null)
+            var tcs = new TaskCompletionSource<ApiResult<CameraScreenshotResponseDto>>(TaskCreationOptions.RunContinuationsAsynchronously);
+            captureInProgress = true;
+            try { CaptureHost.StartCoroutine(CaptureScreenshotCoroutine(request, tcs)); }
+            catch (Exception ex)
             {
-                tcs.TrySetResult(ApiResult<CameraScreenshotResponseDto>.Fail("Cannot take a screenshot. No map is currently loaded."));
-                return tcs.Task;
+                captureInProgress = false;
+                tcs.TrySetResult(ApiResult<CameraScreenshotResponseDto>.Fail(ex.Message));
             }
-
-            // Start the Coroutine, passing the request and the TaskCompletionSource
-            Find.CameraDriver.StartCoroutine(CaptureScreenshotCoroutine(request, tcs));
-
-            // The HTTP Controller will await this task, pausing until TrySetResult is called below!
             return tcs.Task;
         }
 
         private IEnumerator CaptureScreenshotCoroutine(CameraScreenshotRequestDto request, TaskCompletionSource<ApiResult<CameraScreenshotResponseDto>> tcs)
         {
-            request = request ?? new CameraScreenshotRequestDto();
-
-            string format = (request.Format ?? "jpeg").ToLower();
-            int quality = Mathf.Clamp(request.Quality, 1, 100);
-
-            int targetWidth = request.Width ?? Screen.width;
-            int targetHeight = request.Height ?? Screen.height;
-
-            targetWidth = Mathf.Clamp(targetWidth, 16, 7680);
-            targetHeight = Mathf.Clamp(targetHeight, 16, 4320);
-
-            bool originalUIState = false;
-
-            // 1. Hide the UI BEFORE the try-catch block
-            if (request.HideUI && Find.UIRoot != null)
-            {
-                originalUIState = Find.UIRoot.screenshotMode.Active;
-                SetScreenshotMode(true);
-            }
-
-            // Yield to let Unity render a brand new frame WITHOUT the UI!
-            // We must do this outside the try-catch to satisfy C# compiler rules (CS1626).
-            yield return new WaitForEndOfFrame();
-
             try
             {
-                // Read the raw screen buffer directly! 
-                // Because we waited for the end of the frame, the IMGUI (RimWorld UI) is guaranteed to be here.
-                RenderTexture.active = null; // Ensure we are reading from the screen, not an RT
-                Texture2D screenTex = new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false);
-                screenTex.ReadPixels(new Rect(0, 0, Screen.width, Screen.height), 0, 0);
-                screenTex.Apply();
-
-                Texture2D finalTexture = screenTex;
-                RenderTexture resizedRT = null;
-
-                // Handle Resizing (If the API client requested a smaller/larger width than the game window)
-                bool needsResize = (targetWidth != Screen.width || targetHeight != Screen.height);
-                if (needsResize)
+                // Let camera updates and map culling catch up with commands processed
+                // in this update before capturing the following rendered frame.
+                int requestedFrame = Time.frameCount;
+                do { yield return null; } while (Time.frameCount == requestedFrame);
+                HideCaptureUI = request.HideUI;
+                yield return new WaitForEndOfFrame();
+                try
                 {
-                    resizedRT = RenderTexture.GetTemporary(targetWidth, targetHeight, 24, RenderTextureFormat.ARGB32);
-
-                    // Copy the full screen into the resized target
-                    Graphics.Blit(screenTex, resizedRT);
-
-                    // Read the resized pixels into a new texture
-                    finalTexture = new Texture2D(targetWidth, targetHeight, TextureFormat.RGB24, false);
-                    RenderTexture.active = resizedRT;
-                    finalTexture.ReadPixels(new Rect(0, 0, targetWidth, targetHeight), 0, 0);
-                    finalTexture.Apply();
-                    RenderTexture.active = null;
+                    string unavailable = CaptureUnavailable();
+                    tcs.TrySetResult(unavailable == null
+                        ? ApiResult<CameraScreenshotResponseDto>.Ok(CaptureScreenshotAsDto(request))
+                        : ApiResult<CameraScreenshotResponseDto>.Fail(unavailable, HttpStatusCode.ServiceUnavailable, CaptureUnavailableCode));
                 }
-
-                byte[] imageBytes;
-                string actualFormat;
-
-                if (format == "png")
+                catch (FrameUnavailableException ex)
                 {
-                    imageBytes = finalTexture.EncodeToPNG();
-                    actualFormat = "png";
+                    tcs.TrySetResult(ApiResult<CameraScreenshotResponseDto>.Fail(ex.Message, HttpStatusCode.ServiceUnavailable, CaptureUnavailableCode));
                 }
-                else
+                catch (Exception ex)
                 {
-                    imageBytes = finalTexture.EncodeToJPG(quality);
-                    actualFormat = "jpeg";
-                }
-
-                string base64String = Convert.ToBase64String(imageBytes);
-
-                var dto = new CameraScreenshotResponseDto
-                {
-                    Image = new ImageData
-                    {
-                        DataUri = $"data:image/{actualFormat};base64,{base64String}"
-                    },
-                    Metadata = new ImageMetadata
-                    {
-                        Format = actualFormat,
-                        Width = targetWidth,
-                        Height = targetHeight,
-                        SizeBytes = imageBytes.Length
-                    },
-                    GameContext = new GameContext
-                    {
-                        CurrentTick = Find.TickManager != null ? Find.TickManager.TicksGame : 0
-                    }
-                };
-
-                // Cleanup memory to prevent massive memory leaks
-                UnityEngine.Object.Destroy(screenTex);
-                if (needsResize)
-                {
-                    UnityEngine.Object.Destroy(finalTexture);
-                    RenderTexture.ReleaseTemporary(resizedRT);
-                }
-
-                tcs.TrySetResult(ApiResult<CameraScreenshotResponseDto>.Ok(dto));
-            }
-            catch (Exception ex)
-            {
-                Log.Error($"[RIMAPI] Failed to capture DTO screenshot: {ex}");
-                tcs.TrySetResult(ApiResult<CameraScreenshotResponseDto>.Fail(ex.Message));
-            }
-            finally
-            {
-                if (request.HideUI && Find.UIRoot != null)
-                {
-                    SetScreenshotMode(originalUIState);
+                    Log.Error($"[RIMAPI] Failed to capture screenshot: {ex}");
+                    tcs.TrySetResult(ApiResult<CameraScreenshotResponseDto>.Fail(ex.Message));
                 }
             }
+            finally { HideCaptureUI = false; captureInProgress = false; }
         }
     }
 }

@@ -1,12 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.Specialized;
 using System.Linq;
 using System.Net;
 using System.Text;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Serialization;
-using Verse;
 using RIMAPI.Http;
 
 namespace RIMAPI.Core
@@ -24,14 +24,14 @@ namespace RIMAPI.Core
                 return input;
 
             var result = new StringBuilder();
-            result.Append(char.ToLower(input[0]));
+            result.Append(char.ToLowerInvariant(input[0]));
 
             for (int i = 1; i < input.Length; i++)
             {
                 if (char.IsUpper(input[i]))
                 {
                     result.Append('_');
-                    result.Append(char.ToLower(input[i]));
+                    result.Append(char.ToLowerInvariant(input[i]));
                 }
                 else
                 {
@@ -47,24 +47,40 @@ namespace RIMAPI.Core
     public class ApiResult<T>
     {
         public bool Success { get; set; }
+        [JsonIgnore]
+        public HttpStatusCode StatusCode { get; set; } = HttpStatusCode.InternalServerError;
+        private string _errorCode;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string ErrorCode
+        {
+            get => Success ? null : _errorCode ?? ApiErrorCodes.FromStatus(StatusCode);
+            set => _errorCode = value;
+        }
         public T Data { get; set; }
         public List<string> Errors { get; set; } = new List<string>();
         public List<string> Warnings { get; set; } = new List<string>();
         public DateTime Timestamp { get; set; } = DateTime.UtcNow;
 
-        public static ApiResult<T> Ok(T data) => new ApiResult<T> { Success = true, Data = data };
+        public static ApiResult<T> Ok(T data) =>
+            new ApiResult<T> { Success = true, Data = data, StatusCode = HttpStatusCode.OK };
 
         public static ApiResult<T> Fail(string error) =>
-            new ApiResult<T> { Success = false, Errors = { error } };
+            Fail(error, HttpStatusCode.InternalServerError);
 
-        /// <summary>Fail with a message that maps to HTTP 400 (it contains "validation").</summary>
+        public static ApiResult<T> Fail(string error, HttpStatusCode statusCode, string errorCode = null) =>
+            new ApiResult<T> { Success = false, StatusCode = statusCode, ErrorCode = errorCode, Errors = { error } };
+
+        public static ApiResult<T> NotFound(string reason) => Fail(reason, HttpStatusCode.NotFound);
+
+        /// <summary>Fail with an explicit HTTP 400 and validation_error code.</summary>
         public static ApiResult<T> ValidationFail(string reason) =>
-            Fail($"Request validation failed: {reason}");
+            Fail($"Request validation failed: {reason}", HttpStatusCode.BadRequest);
 
         public static ApiResult<T> Partial(T data, IEnumerable<string> warnings) =>
             new ApiResult<T>
             {
                 Success = true,
+                StatusCode = HttpStatusCode.OK,
                 Data = data,
                 Warnings = warnings.ToList(),
             };
@@ -73,24 +89,38 @@ namespace RIMAPI.Core
     public class ApiResult
     {
         public bool Success { get; set; }
+        [JsonIgnore]
+        public HttpStatusCode StatusCode { get; set; } = HttpStatusCode.InternalServerError;
+        private string _errorCode;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string ErrorCode
+        {
+            get => Success ? null : _errorCode ?? ApiErrorCodes.FromStatus(StatusCode);
+            set => _errorCode = value;
+        }
         public List<string> Errors { get; set; } = new List<string>();
         public List<string> Warnings { get; set; } = new List<string>();
         public DateTime Timestamp { get; set; } = DateTime.UtcNow;
 
-        public static ApiResult Ok() => new ApiResult { Success = true };
+        public static ApiResult Ok() => new ApiResult { Success = true, StatusCode = HttpStatusCode.OK };
 
         public static ApiResult Fail(string error) =>
-            new ApiResult { Success = false, Errors = { error } };
+            Fail(error, HttpStatusCode.InternalServerError);
 
-        /// <summary>Fail with a message that maps to HTTP 400 (it contains "validation").</summary>
+        public static ApiResult Fail(string error, HttpStatusCode statusCode, string errorCode = null) =>
+            new ApiResult { Success = false, StatusCode = statusCode, ErrorCode = errorCode, Errors = { error } };
+
+        public static ApiResult NotFound(string reason) => Fail(reason, HttpStatusCode.NotFound);
+
+        /// <summary>Fail with an explicit HTTP 400 and validation_error code.</summary>
         public static ApiResult ValidationFail(string reason) =>
-            Fail($"Request validation failed: {reason}");
+            Fail($"Request validation failed: {reason}", HttpStatusCode.BadRequest);
 
         public static ApiResult Unimplemented() =>
-            new ApiResult { Success = false, Errors = { "Not implemented" } };
+            Fail("Not implemented", HttpStatusCode.NotImplemented);
 
         public static ApiResult Partial(IEnumerable<string> warnings) =>
-            new ApiResult { Success = true, Warnings = warnings.ToList() };
+            new ApiResult { Success = true, StatusCode = HttpStatusCode.OK, Warnings = warnings.ToList() };
     }
 
     public static class ResponseBuilder
@@ -134,6 +164,11 @@ namespace RIMAPI.Core
             await WriteResponse(response, statusCode, result);
         }
 
+        // Preserve the existing overloads for extensions. Log polling uses this
+        // overload so neither response payloads nor success traces feed the log.
+        public static Task SendApiResult<T>(RimApiResponse response, ApiResult<T> result, bool logResponse) =>
+            WriteResponse(response, DetermineStatusCode(result), result, logResponse);
+
         // Convenience methods for common scenarios
         public static async Task SendSuccess<T>(RimApiResponse response, T data)
         {
@@ -151,7 +186,7 @@ namespace RIMAPI.Core
             string errorMessage
         )
         {
-            var result = ApiResult.Fail(errorMessage);
+            var result = ApiResult.Fail(errorMessage, statusCode);
             await SendApiResult(response, result);
         }
 
@@ -160,7 +195,12 @@ namespace RIMAPI.Core
             IEnumerable<string> errors
         )
         {
-            var result = new ApiResult { Success = false, Errors = errors.ToList() };
+            var result = new ApiResult
+            {
+                Success = false,
+                StatusCode = HttpStatusCode.BadRequest,
+                Errors = errors.ToList(),
+            };
             await SendApiResult(response, result);
         }
 
@@ -174,52 +214,17 @@ namespace RIMAPI.Core
             await SendApiResult(response, result);
         }
 
-        private static HttpStatusCode DetermineStatusCode<T>(ApiResult<T> result)
-        {
-            if (result.Success)
-            {
-                if (result.Warnings?.Any() == true)
-                    return HttpStatusCode.OK; // 200 with warnings
-                return HttpStatusCode.OK; // 200
-            }
-            else
-            {
-                if (result.Errors?.Any(e => e.Contains("not found")) == true)
-                    return HttpStatusCode.NotFound; // 404
-                if (result.Errors?.Any(e => e.Contains("unauthorized")) == true)
-                    return HttpStatusCode.Unauthorized; // 401
-                if (result.Errors?.Any(e => e.Contains("validation")) == true)
-                    return HttpStatusCode.BadRequest; // 400
+        private static HttpStatusCode DetermineStatusCode<T>(ApiResult<T> result) =>
+            result.Success ? HttpStatusCode.OK : result.StatusCode;
 
-                return HttpStatusCode.InternalServerError; // 500
-            }
-        }
-
-        private static HttpStatusCode DetermineStatusCode(ApiResult result)
-        {
-            if (result.Success)
-            {
-                if (result.Warnings?.Any() == true)
-                    return HttpStatusCode.OK;
-                return HttpStatusCode.OK;
-            }
-            else
-            {
-                if (result.Errors?.Any(e => e.Contains("not found")) == true)
-                    return HttpStatusCode.NotFound;
-                if (result.Errors?.Any(e => e.Contains("unauthorized")) == true)
-                    return HttpStatusCode.Unauthorized;
-                if (result.Errors?.Any(e => e.Contains("validation")) == true)
-                    return HttpStatusCode.BadRequest;
-
-                return HttpStatusCode.InternalServerError;
-            }
-        }
+        private static HttpStatusCode DetermineStatusCode(ApiResult result) =>
+            result.Success ? HttpStatusCode.OK : result.StatusCode;
 
         private static async Task WriteResponse(
             RimApiResponse response,
             HttpStatusCode statusCode,
-            object data
+            object data,
+            bool logResponse = true
         )
         {
             try
@@ -234,8 +239,11 @@ namespace RIMAPI.Core
                 var json = JsonConvert.SerializeObject(data, _jsonSettings);
 
                 // Log the response for debugging (truncate long responses)
-                var logJson = json.Length > 1000 ? json.Substring(0, 1000) + "..." : json;
-                LogApi.Message($"Response [{statusCode}]: {logJson}", LoggingLevels.DEBUG);
+                if (logResponse)
+                {
+                    var logJson = json.Length > 1000 ? json.Substring(0, 1000) + "..." : json;
+                    LogApi.Message($"Response [{statusCode}]: {logJson}", LoggingLevels.DEBUG);
+                }
 
                 // Convert the JSON string to bytes
                 var buffer = Encoding.UTF8.GetBytes(json);
@@ -244,7 +252,7 @@ namespace RIMAPI.Core
                 await response.SendAsync(buffer);
 
                 // Log success for debugging purposes
-                LogApi.Info($"Response sent - Status: {statusCode}, Length: {buffer.Length} bytes");
+                if (logResponse) LogApi.Info($"Response sent - Status: {statusCode}, Length: {buffer.Length} bytes");
             }
             catch (Exception ex)
             {
@@ -324,9 +332,22 @@ namespace RIMAPI.Core
             // Apply generic filtering if success and query parameters are present
             if (result.Success && result.Data != null && context.Request.QueryString.Count > 0)
             {
+                // Cached ApiResult instances are shared by later requests. Keep the
+                // filtered data and any filtering warnings local to this response.
+                result = new ApiResult<T>
+                {
+                    Success = result.Success,
+                    StatusCode = result.StatusCode,
+                    Data = result.Data,
+                    Errors = new List<string>(result.Errors),
+                    Warnings = new List<string>(result.Warnings),
+                    Timestamp = result.Timestamp,
+                };
                 try
                 {
-                    result.Data = (T)QueryFilter.ApplyToResult(result.Data, context.Request.QueryString);
+                    var filters = new NameValueCollection(context.Request.QueryString);
+                    foreach (var parameter in context.ParsedQueryParameters) filters.Remove(parameter);
+                    result.Data = (T)QueryFilter.ApplyToResult(result.Data, filters);
                 }
                 catch (Exception ex)
                 {

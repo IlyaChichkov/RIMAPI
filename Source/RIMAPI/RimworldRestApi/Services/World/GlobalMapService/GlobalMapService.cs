@@ -32,7 +32,7 @@ namespace RIMAPI.Services
 
             if (caravan == null)
             {
-                return ApiResult<CaravanPathDto>.Fail($"Caravan with ID {tileId} not found.");
+                return ApiResult<CaravanPathDto>.NotFound($"Caravan with ID {tileId} not found.");
             }
 
             // 2. Prepare the basic result
@@ -50,11 +50,7 @@ namespace RIMAPI.Services
             if (caravan.pather.Moving)
             {
                 result.NextTile = caravan.pather.nextTile;
-#if RIMWORLD_1_5
-                result.DestinationTile = caravan.pather.Destination;
-#elif RIMWORLD_1_6 || RIMWORLD_1_7
                 result.DestinationTile = caravan.pather.Destination.tileId;
-#endif
 
                 // Calculate progress (0.0 to 1.0)
                 // Guard against division by zero if costTotal is somehow 0
@@ -81,7 +77,7 @@ namespace RIMAPI.Services
             var result = TileHelper.GetTile(tileId);
             if (result == null)
             {
-                return ApiResult<TileDto>.Fail($"Tile with id {tileId} not found.");
+                return ApiResult<TileDto>.NotFound($"Tile with id {tileId} not found.");
             }
             return ApiResult<TileDto>.Ok(result);
         }
@@ -97,7 +93,7 @@ namespace RIMAPI.Services
             var result = GlobalMapHelper.GetTileCoordinates(tileId);
             if (result == null)
             {
-                return ApiResult<CoordinatesDto>.Fail($"Tile with id {tileId} not found.");
+                return ApiResult<CoordinatesDto>.NotFound($"Tile with id {tileId} not found.");
             }
             return ApiResult<CoordinatesDto>.Ok(result);
         }
@@ -107,7 +103,7 @@ namespace RIMAPI.Services
             var result = TileHelper.GetTileDetails(tileId);
             if (result == null)
             {
-                return ApiResult<TileDetailsDto>.Fail($"Tile with id {tileId} not found.");
+                return ApiResult<TileDetailsDto>.NotFound($"Tile with id {tileId} not found.");
             }
             return ApiResult<TileDetailsDto>.Ok(result);
         }

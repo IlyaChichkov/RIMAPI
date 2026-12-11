@@ -19,7 +19,7 @@ namespace RIMAPI.Services
                 ThingDef itemDef = DefDatabase<ThingDef>.GetNamed(defName, false);
                 if (itemDef == null)
                 {
-                    return ApiResult<ItemRecipesDto>.Fail($"Item with DefName '{defName}' not found.");
+                    return ApiResult<ItemRecipesDto>.NotFound($"Item with DefName '{defName}' not found.");
                 }
 
                 var result = new ItemRecipesDto
@@ -142,7 +142,7 @@ namespace RIMAPI.Services
                 ThingDef itemDef = DefDatabase<ThingDef>.GetNamed(defName, false);
                 if (itemDef == null)
                 {
-                    return ApiResult<ThingSourcesDto>.Fail($"Item '{defName}' not found.");
+                    return ApiResult<ThingSourcesDto>.NotFound($"Item '{defName}' not found.");
                 }
 
                 var result = new ThingSourcesDto
@@ -232,7 +232,7 @@ namespace RIMAPI.Services
 
                 var map = Find.Maps.FirstOrDefault(m => m.uniqueID == request.MapId);
                 if (map == null)
-                    return ApiResult.Fail($"Map {request.MapId} not found");
+                    return ApiResult.NotFound($"Map {request.MapId} not found");
 
                 var warnings = new List<string>();
                 int updated = 0;

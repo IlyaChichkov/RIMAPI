@@ -41,41 +41,92 @@ Always check the `success` field. The `data` field is only present on endpoints 
 
 ### HTTP Status Codes
 
-Status codes are derived from error message content:
+Failures include an additive `error_code` field. Existing `success`, `errors`, `warnings` and `timestamp` fields remain available; successful responses omit `error_code`. HTTP status is explicit metadata, not inferred from message text.
 
-| Status | Condition |
-|--------|-----------|
-| 200 | `success: true` (with or without warnings) |
-| 400 | Error message contains "validation" |
-| 401 | Error message contains "unauthorized" |
-| 404 | Error message contains "not found" |
-| 411 | POST request without `Content-Length` header on RimWorld 1.5/1.6 (see below) |
-| 500 | All other errors |
-
-## Content-Length Header Requirement
-
-Always send a `Content-Length` header with `POST` requests. On RimWorld 1.5/1.6 the underlying .NET `HttpListener` rejects POST requests that omit this header with an HTTP 411 "Length Required" response. On RimWorld 1.7 RIMAPI runs on the Watson web server, which also accepts chunked request bodies.
-
-Even if the request body is empty or the endpoint only uses query parameters, you must send a body (an empty JSON object `{}` is sufficient).
-
-Most HTTP clients handle this automatically:
-
-| Client | Behavior |
-|--------|----------|
-| Python `httpx` | Sends Content-Length automatically when `json=` is used |
-| Python `requests` | Sends Content-Length automatically when `json=` is used |
-| `curl` | Requires `-d '{}'` or `--data '{}'` to include a body |
-| JavaScript `fetch` | Sends Content-Length automatically with `body: JSON.stringify({})` |
-
-**Example with curl:**
-```bash
-# This fails with 411 Length Required:
-curl -X POST http://localhost:8765/api/v1/research/target?name=Electricity
-
-# This works:
-curl -X POST -H "Content-Type: application/json" -d '{}' \
-  http://localhost:8765/api/v1/research/target?name=Electricity
+```json
+{
+  "success": false,
+  "error_code": "not_found",
+  "errors": ["Pawn 42 does not exist"],
+  "warnings": [],
+  "timestamp": "2026-12-08T09:00:00Z"
+}
 ```
+
+| Status | Error code | How to return it |
+|--------|------------|------------------|
+| 200 | omitted | `Ok(...)` or `Partial(...)` |
+| 400 | `validation_error` | `ValidationFail(reason)`, missing/invalid query parameters, malformed JSON |
+| 401 | `unauthorized` | `Fail(reason, HttpStatusCode.Unauthorized)` |
+| 403 | `forbidden` | `Fail(reason, HttpStatusCode.Forbidden)` |
+| 404 | `not_found` | `NotFound(reason)` or an unknown route |
+| 409 | `conflict` | `Fail(reason, HttpStatusCode.Conflict)` |
+| 500 | `internal_error` | `Fail(reason)` or an unexpected exception |
+| 501 | `not_implemented` | `Unimplemented()` |
+
+Both `ApiResult` and `ApiResult<T>` expose a `[JsonIgnore] StatusCode` property. `ResponseBuilder.SendError(response, statusCode, message)` honors the supplied status. Advanced callers can use `Fail(reason, statusCode, "custom_error_code")`; clients should tolerate unknown codes and retain the human-readable `errors` list for display.
+
+A thrown action whose message contains `not found`, `validation` or `unauthorized` still returns 500. A validation failure whose message contains `not found` returns 400. Text and localization never change the HTTP status.
+
+### Migrating error responses for RIMAPI 2.0
+
+The HTTP API remains under `/api/v1`. Clients can continue checking `success`, and may additionally branch on `error_code` rather than parsing `errors` strings. Services and extensions must replace `Fail("...not found...")` with `NotFound(...)` when they mean a missing resource; the original one-argument `Fail` method is retained and now always means an internal error. Validation uses `ValidationFail`, and other statuses must be provided explicitly.
+
+## Browser Origins (CORS)
+
+`allowedOrigins` is persisted in mod settings and applies after a server restart. `*` retains the existing unrestricted browser policy; an empty value permits no browser origins; otherwise provide comma-separated HTTP(S) origins such as `http://localhost:3000, https://dashboard.example`. Origins are normalized by scheme, host and port and cannot include credentials, a path, query or fragment.
+
+Both OPTIONS preflight and actual requests enforce the same allowlist. Disallowed origins return 403 before the handler executes and receive no CORS grant. Allowed origins are echoed with credentials support; responses include `Vary: Origin`. Non-browser clients without `Origin` remain supported. CORS is not an authentication mechanism.
+
+## Request Bodies
+
+Numeric query parameters use a decimal dot regardless of the host's language
+settings (for example, `radius=1.5`). Non-finite values such as `NaN` and
+`Infinity`, numeric overflow and thousands separators are rejected with HTTP 400.
+Parameters consumed by `RequestParser` select the requested data; they are not
+reapplied as generic filters on the returned DTOs.
+
+RIMAPI uses Watson on RimWorld 1.7. Requests with `Content-Length` and chunked request bodies are supported. Query-only POST endpoints can receive an empty body; endpoints with JSON input still validate their required fields.
+
+For JSON requests, set `Content-Type: application/json`. Most HTTP clients set `Content-Length` automatically. For example:
+
+```bash
+curl -X POST -H "Content-Type: application/json" \
+  -d '{"file_name":"Baseline","wait_for_write":true}' \
+  http://localhost:8765/api/v1/game/save
+```
+
+The `411 Length Required` behavior of the old HttpListener transport applies only to legacy RimWorld 1.5/1.6 builds of RIMAPI 1.12.0 and earlier.
+
+## Waiting for game transitions
+
+`POST /api/v1/game/load`, `/api/v1/game/start`, and `/api/v1/game/start/devquick`
+accept optional JSON `wait_for_completion` (default `false`). Add it to the
+existing load/start body; devquick accepts `{"wait_for_completion":true}` or
+an empty body. Without the flag, successful responses retain their existing
+scheduling acknowledgment and omit `data`.
+
+With `true`, HTTP 200 / `success: true` includes `data` shaped like
+`GET /api/v1/game/state`: `game_tick`, `program_state`, `map_count`, `is_paused`,
+and the other state fields. It describes the requested game after successful
+initialization and all pending long events, including pause-on-load
+finalization. A previous `Playing` session does not satisfy the wait. Start
+requires a generated map; load also supports a valid mapless/caravan game.
+
+The wait lasts at most **300 seconds**. HTTP **504** / `operation_timeout`
+means completion could not be established in time; it does not cancel the
+operation. Do not blindly repeat start/load after a timeout. Version/mod
+mismatch dialogs retain their normal behavior and may need user input. Loading
+errors produce failed responses; a missing save returns 404 before waiting.
+
+Another API start/load returns HTTP 409 / `conflict` while a completion request
+is pending, including calls without the wait flag. Read-only requests and SSE
+remain available. Await dependent transitions sequentially. An HTTP client
+timeout does not cancel an in-progress wait or the game operation.
+
+For `game/save`, use its existing `wait_for_write` contract instead: a confirmed
+save returns `path`, `bytes`, and `tick`; the maximum wait is 120 seconds.
+Paths returned by either the API or screenshots belong to the game's host.
 
 ## JSON Naming Standard (`snake_case`)
 
@@ -210,3 +261,28 @@ RIMAPI uses a producer-consumer queue to safely bridge the HTTP server thread an
 - Rapid consecutive requests are queued, not dropped
 - Response times depend on game frame rate and queue depth
 - The game must be running (not frozen on a dialog) for requests to be processed
+
+
+## Stepping game time
+
+For an agent's observe/action/advance loop, pause with `POST /api/v1/game/speed?speed=0`,
+issue game commands, then `POST /api/v1/game/step` with `{"ticks":60}`. Await its response
+before reading the next observation. A successful response confirms the exact tick interval
+and that the game remains paused. Counts range from 1 to 60000 and must be JSON integers.
+
+Stepping uses normal simulation ticks across frames, without setting the tick counter or
+unpausing normal playback. Read endpoints remain available. Concurrent steps and
+speed/save/start/load/menu/quit requests return 409 while the operation is active.
+Blocking dialogs, long events, loss of player control and fast ecology prevent stepping.
+External mods or UI actions can interrupt it; this API does not isolate a world from other writers.
+
+Failures after acceptance include partial `data` (`start_tick`, `end_tick`, `ticks_advanced`,
+`is_paused`). A 504 / `operation_timeout` stops further ticks after 120 seconds; inspect
+partial progress before retrying. This differs from start/load timeouts, which only stop waiting.
+Disconnecting the client does not cancel accepted ticks. A blocked game-thread tick cannot
+be preempted; logged errors swallowed by the game are available through `/api/v1/dev/logs`.
+
+After start/load completion, a screen fade can briefly prevent player control.
+`/game/speed` then returns 409 without applying the change. Wait for control before
+setting pause; check its result before stepping. A successful speed response confirms
+the requested speed was applied. A forced-pause dialog can still block stepping.

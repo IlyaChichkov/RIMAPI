@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using RIMAPI.Http;
@@ -19,10 +20,14 @@ namespace RIMAPI.Core
             Dictionary<string, string>
         > _routeParameters;
 
-        public Router()
+        public Router() : this(null) { }
+
+        public Router(ISet<string> allowedOrigins)
         {
             _routes = new List<Route>();
-            _allowedOrigins = null;
+            _allowedOrigins = allowedOrigins == null
+                ? null
+                : new HashSet<string>(allowedOrigins, StringComparer.OrdinalIgnoreCase);
             _routeParameters = new Dictionary<RimApiContext, Dictionary<string, string>>();
         }
 
@@ -51,17 +56,22 @@ namespace RIMAPI.Core
             var path = NormalizePath(request.Url.AbsolutePath);
             var method = request.HttpMethod?.ToUpperInvariant() ?? "GET";
 
-            LogApi.Info($"Routing {method} {path}");
+            // Polling the log history must not itself generate a new log entry.
+            if (!IsLogRead(method, path)) LogApi.Info($"Routing {method} {path}");
+
+            CorsUtil.WriteCors(request, response, _allowedOrigins);
+            if (!CorsUtil.IsOriginAllowed(request, _allowedOrigins))
+            {
+                await ResponseBuilder.SendError(response, HttpStatusCode.Forbidden, "Browser origin is not allowed.");
+                return;
+            }
 
             // Handle CORS preflight request (OPTIONS)
             if (method == "OPTIONS")
             {
-                CorsUtil.WritePreflight(context);
+                CorsUtil.WritePreflight(context, null, null, _allowedOrigins);
                 return;
             }
-
-            // Ensure CORS headers are applied before response
-            CorsUtil.WriteCors(request, response, _allowedOrigins);
 
             // 1) HEAD -> treat as GET but don't send a body
             var matchMethod = method == "HEAD" ? "GET" : method;
@@ -115,7 +125,7 @@ namespace RIMAPI.Core
             if (ex == null) return false;
 
             // Common exceptions when client kills connection
-            if (ex is HttpListenerException || ex is ObjectDisposedException) return true;
+            if (ex is ObjectDisposedException) return true;
             if (ex is System.Net.Sockets.SocketException || ex is OperationCanceledException) return true;
 
             // IO Exceptions often happen during stream writing
@@ -128,7 +138,7 @@ namespace RIMAPI.Core
         private async Task ExecuteRouteHandler(RouteMatch routeMatch, RimApiContext context)
         {
             var route = routeMatch.Route;
-            LogApi.Info($"Route matched: {route.Method} {route.PathPattern}");
+            if (!IsLogRead(route.Method, route.PathPattern)) LogApi.Info($"Route matched: {route.Method} {route.PathPattern}");
 
             try
             {
@@ -169,7 +179,7 @@ namespace RIMAPI.Core
                     CorsUtil.WriteCors(context.Request, context.Response, _allowedOrigins);
                     await ResponseBuilder.SendError(
                         context.Response,
-                        HttpStatusCode.InternalServerError,
+                        ApiErrorCodes.FromException(ex),
                         $"Handler error: {ex.Message}"
                     );
                 }
@@ -216,6 +226,9 @@ namespace RIMAPI.Core
             );
         }
 
+        private static bool IsLogRead(string method, string path) =>
+            (method == "GET" || method == "HEAD") && string.Equals(path, "/api/v1/dev/logs", StringComparison.OrdinalIgnoreCase);
+
         private static string NormalizePath(string path)
         {
             if (string.IsNullOrEmpty(path))
@@ -259,18 +272,22 @@ namespace RIMAPI.Core
                 PathPattern = path;
                 Handler = handler;
 
-                // Convert route pattern to regex with named groups
-                // Supports both {param} and :param syntax
-                var regexPattern =
-                    "^"
-                    + Regex
-                        .Escape(path)
-                        .Replace("\\{", "(?<param_")
-                        .Replace("\\}", ">[^/]+)")
-                        .Replace("\\:", "(?<param_")
-                    + "$";
+                // Escape only literal spans. Regex.Escape does not escape '}' or
+                // ':', so replacing those escape sequences broke both templates.
+                var regexPattern = new StringBuilder("^");
+                int offset = 0;
+                foreach (Match parameter in Regex.Matches(path,
+                    @"\{([A-Za-z_][A-Za-z0-9_]*)\}|(?<=/):([A-Za-z_][A-Za-z0-9_]*)"))
+                {
+                    regexPattern.Append(Regex.Escape(path.Substring(offset, parameter.Index - offset)));
+                    var name = parameter.Groups[1].Success ? parameter.Groups[1].Value : parameter.Groups[2].Value;
+                    regexPattern.Append("(?<param_").Append(name).Append(">[^/]+)");
+                    offset = parameter.Index + parameter.Length;
+                }
+                regexPattern.Append(Regex.Escape(path.Substring(offset))).Append('$');
 
-                Pattern = new Regex(regexPattern, RegexOptions.IgnoreCase | RegexOptions.Compiled);
+                Pattern = new Regex(regexPattern.ToString(),
+                    RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
             }
         }
 

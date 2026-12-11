@@ -262,7 +262,7 @@ namespace RIMAPI.Core
                     );
                     await ResponseBuilder.SendError(
                         context.Response,
-                        HttpStatusCode.InternalServerError,
+                        ApiErrorCodes.FromException(innerEx),
                         $"Extension error: {innerEx.Message}"
                     );
                 }
@@ -273,7 +273,7 @@ namespace RIMAPI.Core
                     );
                     await ResponseBuilder.SendError(
                         context.Response,
-                        HttpStatusCode.InternalServerError,
+                        ApiErrorCodes.FromException(ex),
                         $"Extension error: {ex.Message}"
                     );
                 }

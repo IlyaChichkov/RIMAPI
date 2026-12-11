@@ -4,9 +4,11 @@ Welcome to RIMAPI! This guide will help you install the mod, configure it, and m
 
 ## 1. Prerequisites
 
-- RimWorld **1.5, 1.6 or 1.7**.
+- RimWorld **1.7** (RIMAPI 2.0 and later).
 - The **[Harmony](https://steamcommunity.com/workshop/filedetails/?id=2009463077)** mod must be installed and enabled.
 - A basic understanding of what a REST API is.
+
+For RimWorld 1.5 or 1.6, install [RIMAPI 1.12.0](https://github.com/IlyaChichkov/RIMAPI/releases/tag/v1.12.0). New releases target 1.7 only; the HTTP routes continue to use `/api/v1`.
 
 ## 2. Installation
 
@@ -46,6 +48,18 @@ The Windows workaround documented for RIMAPI 1.11.0 is no longer needed on 1.7. 
 ```bat
 netsh http delete urlacl url=http://+:8765/
 ```
+
+### Browser origins (CORS)
+
+In Mod Settings, **Browser origins** controls which web pages may call the API. Changes to this field, Server IP or Server Port take effect after **Restart Server**.
+
+- `*` preserves the existing behavior and allows every browser origin.
+- A comma-separated list restricts browser access, for example `http://localhost:3000, https://ilyachichkov.github.io` for a local dashboard and a GitHub Pages dashboard.
+- An empty field disables requests carrying a browser `Origin` header.
+
+An origin is the page's scheme, host and optional port, without a path. Use `https://ilyachichkov.github.io`, not a URL ending in `/rimapi-dashboard/`. Invalid entries are rejected when the server starts; use `*` alone when you want unrestricted browser origins.
+
+Disallowed browser origins receive 403 before an endpoint runs, including for POST requests. Preflight requests use the same policy. Scripts without an `Origin` header continue to work. CORS controls browser access; it does not authenticate clients or replace the server's network binding.
 
 ## 4. Making Your First API Call
 

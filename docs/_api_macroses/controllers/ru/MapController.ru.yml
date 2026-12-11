@@ -681,14 +681,14 @@ desc: |-
     }
     ```
   method: GET
-/api/v1/map/zone/growing:
+GET /api/v1/map/zone/growing:
   desc: |-
-    Возвращает подробную информацию о всех зонах выращивания на карте, включая их типы растений, прогресс роста и настройки зоны.
+    Возвращает информацию об одной зоне выращивания по map_id и zone_id, включая тип растений, прогресс роста и настройки зоны.
   curl: |-
     **Example:**
     ```bash
-    curl --request POST \
-    --url http://localhost:8765/api/v1/map/zone/growing?map_id=0
+    curl --request GET \
+    --url 'http://localhost:8765/api/v1/map/zone/growing?map_id=0&zone_id=1'
     ```
   request: ''
   response: |-
@@ -1101,7 +1101,7 @@ desc: |-
   method: POST
   csharp_method: SetBuildingPower
 
-/api/v1/map/zone/growing:
+POST /api/v1/map/zone/growing:
   desc: Создать новую зону выращивания для определенного типа растений в списке целевых ячеек. Ячейки, находящиеся вне границ или уже занятые другими зонами, будут пропущены.
   curl: |-
     **Example:**

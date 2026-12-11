@@ -1,10 +1,10 @@
-#if RIMWORLD_1_7
 using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.IO;
 using System.Text;
 using System.Threading.Tasks;
+using System.Web;
 using RIMAPI.Core;
 using WatsonWebserver;
 using WatsonWebserver.Core;
@@ -81,6 +81,7 @@ namespace RIMAPI.Http
         {
             private readonly HttpRequestBase _request;
             private readonly Uri _url;
+            private NameValueCollection _queryString;
 
             public WatsonRequest(HttpRequestBase request)
             {
@@ -97,7 +98,10 @@ namespace RIMAPI.Http
 
             public override string HttpMethod => _request.MethodRaw?.ToUpperInvariant() ?? _request.Method.ToString();
             public override Uri Url => _url;
-            public override NameValueCollection QueryString => _request.Query.Elements;
+            // Watson's Query.Elements keeps values percent-encoded. Decode the raw query
+            // as form data (UTF-8, '+' as space) before controllers read it.
+            public override NameValueCollection QueryString =>
+                _queryString ??= HttpUtility.ParseQueryString(_url.Query);
             public override NameValueCollection Headers => _request.Headers;
             public override bool HasEntityBody => _request.ContentLength > 0 || _request.ChunkedTransfer;
 
@@ -232,4 +236,3 @@ namespace RIMAPI.Http
         }
     }
 }
-#endif

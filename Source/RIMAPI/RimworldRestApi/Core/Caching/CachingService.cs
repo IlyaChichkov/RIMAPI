@@ -125,6 +125,7 @@ namespace RIMAPI.Core
         private const int MaxRecentActivity = 50;
 
         private readonly object _cacheLock = new object();
+        private Game _cachedGame;
         private bool _disposed = false;
         private bool _enabled = true;
 
@@ -141,6 +142,7 @@ namespace RIMAPI.Core
 
         public CachingService(RIMAPI_Settings settings)
         {
+            _cachedGame = Current.Game;
             LogApi.Info("[CachingService] Initialized");
             if (Current.ProgramState == ProgramState.Playing)
             {
@@ -202,6 +204,7 @@ namespace RIMAPI.Core
         // Main Cache Methods
         public void Update()
         {
+            lock (_cacheLock) InvalidatePreviousGame();
             var currentTick = CurrentGameTick;
 
             // Cleanup every 10 seconds (600 ticks at 60 TPS)
@@ -210,6 +213,17 @@ namespace RIMAPI.Core
                 _lastCleanupTick = currentTick;
                 CleanupExpiredEntries();
             }
+        }
+
+        // Tick counters can go backwards or stay identical across save/load.
+        // Game identity also invalidates absolute/never entries from the old colony.
+        // Called under _cacheLock, including on reads before the next Update.
+        private void InvalidatePreviousGame()
+        {
+            if (ReferenceEquals(_cachedGame, Current.Game)) return;
+            _cache.Clear();
+            _cachedGame = Current.Game;
+            _lastCleanupTick = CurrentGameTick;
         }
 
         private void CleanupExpiredEntries()
@@ -303,6 +317,7 @@ namespace RIMAPI.Core
 
             lock (_cacheLock)
             {
+                InvalidatePreviousGame();
                 if (_cache.TryGetValue(key, out var entry))
                 {
                     if (IsExpired(entry))
@@ -310,6 +325,14 @@ namespace RIMAPI.Core
                         _cache.Remove(key);
                         _misses++;
                         RecordActivity(key, false); // Expired counts as miss/re-fetch
+                        value = default;
+                        return false;
+                    }
+
+                    if (!(entry.Value is T) && !(entry.Value == null && default(T) is null))
+                    {
+                        _misses++;
+                        RecordActivity(key, false);
                         value = default;
                         return false;
                     }
@@ -345,6 +368,7 @@ namespace RIMAPI.Core
 
             lock (_cacheLock)
             {
+                InvalidatePreviousGame();
                 var now = DateTime.UtcNow;
                 var entry = new CacheEntry
                 {
@@ -379,6 +403,7 @@ namespace RIMAPI.Core
 
             lock (_cacheLock)
             {
+                InvalidatePreviousGame();
                 var now = DateTime.UtcNow;
                 var entry = new CacheEntry
                 {

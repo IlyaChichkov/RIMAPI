@@ -31,6 +31,9 @@ desc: This controller handles the general game functions.
   desc: |-
     Sets the current game time speed.
 
+    Returns 400 for an undefined speed and 409 without a Playing game, during a fade/loss of player control,
+    while a time step is active, or if the game rejects the change. Success confirms the requested speed was applied.
+
     !!! info
         **Speed Values:**
         ```json
@@ -59,6 +62,38 @@ desc: This controller handles the general game functions.
     }
     ```
   method: POST
+/api/v1/game/step:
+  method: POST
+  desc: |-
+    Advances a paused Playing game by exactly `ticks` normal simulation ticks and waits for completion.
+    Required JSON integer: `ticks` from 1 to 60000 (one in-game day). First pause with `POST /api/v1/game/speed?speed=0`.
+    The game stays paused. Work spans frames, so read endpoints and SSE remain available.
+
+    Returns 400 for missing/invalid counts; 409 for a running/unavailable game, blocking dialogs,
+    long events, fast ecology, or an overlapping step. While stepping, speed/save/start/load/menu/quit return 409.
+    If a dialog, external tick/speed change, game replacement or error interrupts the step, it stops.
+    A 120-second timeout returns 504 / `operation_timeout` and stops further ticking.
+    Failures after acceptance include `data` with partial progress. Inspect `ticks_advanced` before retrying;
+    resending a timed-out request can advance time twice. Closing the HTTP connection does not cancel the step.
+    A tick that itself stalls the game thread cannot be interrupted. Tick counts do not guarantee deterministic mod behavior.
+  curl: |-
+    ```bash
+    curl --request POST 'http://localhost:8765/api/v1/game/speed?speed=0'
+    curl --request POST 'http://localhost:8765/api/v1/game/step' \
+      --header 'Content-Type: application/json' --data '{"ticks":60}'
+    ```
+  request: |-
+    ```json
+    {"ticks":60}
+    ```
+  response: |-
+    ```json
+    {
+      "success": true,
+      "data": {"start_tick":120, "end_tick":180, "ticks_advanced":60, "is_paused":true},
+      "errors": [], "warnings": [], "timestamp":"2026-12-11T12:00:00Z"
+    }
+    ```
 /api/v1/game/settings/run-in-background:
   desc: Retrieves the current state of the "Run in Background" setting.
   curl: |-
@@ -187,8 +222,8 @@ desc: This controller handles the general game functions.
             "author": "RedEyeDev",
             "description": "RIMAPI is a mod...",
             "url": "https://...",
-            "version": "1.9.0",
-            "supported_versions": ["1.5", "1.6"],
+            "version": "2.0.0",
+            "supported_versions": ["1.7"],
             "root_dir": "..."
             }
         ],
@@ -669,67 +704,139 @@ desc: This controller handles the general game functions.
     ```
   method: POST
 /api/v1/game/save:
-  desc: Saves the current game state to a file with the specified name.
+  desc: |-
+    Saves the current game as `file_name` in the save folder. In permadeath
+    games the game's own save name is used and `file_name` is ignored.
+
+    By default the save is queued and the endpoint answers at once, before the
+    file is written. With `wait_for_write: true` it answers only after the save
+    has run: `success: true` with the file's `path`, size in `bytes` and the game
+    `tick` once the file has been rewritten, or `success: false` when the game
+    did not write it (the reason is in the game log). If the save has not run
+    within 120 seconds, for example because an earlier long event is stuck, the request
+    fails with a timeout; the queued save is not cancelled and may still complete.
   curl: |-
     **Example:**
     ```bash
     curl --request POST \
-    --url "http://localhost:8765/api/v1/game/save?name=MyApiSave"
+    --url 'http://localhost:8765/api/v1/game/save' \
+    --header 'Content-Type: application/json' \
+    --data '{"file_name": "MyApiSave", "wait_for_write": true}'
     ```
-  request: ''
+  request: |-
+    **Request:**
+    ```json
+    {
+        "file_name": "MyApiSave",
+        "wait_for_write": true
+    }
+    ```
   response: |-
-    **Response:**
+    **Response** (with `wait_for_write`; without it, `data` is omitted):
     ```json
     {
         "success": true,
+        "data": {
+            "file_name": "MyApiSave",
+            "path": "/Users/me/Library/Application Support/RimWorld/Saves/MyApiSave.rws",
+            "bytes": 2483201,
+            "tick": 182340
+        },
         "errors": [],
         "warnings": [],
-        "timestamp": "2025-12-20T10:00:00.000Z"
+        "timestamp": "2026-12-06T12:00:00.0000000Z"
     }
     ```
   method: POST
+  csharp_method: GameSave
 /api/v1/game/load:
-  desc: Try to loads a game state from a save file with the specified name.
+  desc: |-
+    Loads the save named by `file_name`. Without `wait_for_completion`, the response only acknowledges scheduling. With `true`, it returns the requested game state after loading and long-event finalization, including pause-on-load actions. The old Playing session never satisfies the wait. Version/mod mismatch dialogs still need to be resolved. The wait ends after 300 seconds with HTTP 504 / `operation_timeout`; the load is not cancelled and may still finish. Do not blindly retry.
   curl: |-
     **Example:**
     ```bash
-    curl --request GET \
-    --url "http://localhost:8765/api/v1/game/load?name=MyApiSave"
+    curl --request POST --max-time 330 \
+      --url http://localhost:8765/api/v1/game/load \
+      --header 'Content-Type: application/json' \
+      --data '{"file_name":"MyApiSave","check_version":true,"wait_for_completion":true}'
     ```
-  request: ''
+  request: |-
+    **Request:**
+    ```json
+    {"file_name": "MyApiSave", "check_version": true, "skip_mod_mismatch": false, "wait_for_completion": true}
+    ```
   response: |-
-    **Response:**
+    **Response** (with `wait_for_completion`; without it, `data` is omitted):
     ```json
     {
         "success": true,
+        "data": {
+            "game_tick": 1,
+            "colony_wealth": 14279.2,
+            "colonist_count": 3,
+            "storyteller": "Cassandra",
+            "is_paused": true,
+            "program_state": "Playing",
+            "current_view": "Map",
+            "is_settings_open": false,
+            "is_mod_settings_open": false,
+            "map_count": 1
+        },
         "errors": [],
         "warnings": [],
-        "timestamp": "2025-12-20T10:01:00.000Z"
+        "timestamp": "2026-12-09T12:00:00Z"
     }
     ```
   method: POST
+  csharp_method: GameLoad
 /api/v1/game/start/devquick:
-  desc: Starts a new game immediately using the developer 'quick start' configuration, bypassing character selection and landing site choice. This is useful for rapid testing.
+  desc: |-
+    Starts a developer quick-test game. The JSON body is optional: an empty body or `wait_for_completion: false` retains the immediate scheduling response. With `true`, return the new game state only after map generation and all long-event finalization. HTTP 504 / `operation_timeout` after 300 seconds does not cancel generation. While a waiting start/load is pending, another start/load returns 409.
   curl: |-
     **Example:**
     ```bash
-    curl --request POST \
-    --url http://localhost:8765/api/v1/game/start/devquick
+    curl --request POST --max-time 330 \
+      --url http://localhost:8765/api/v1/game/start/devquick \
+      --header 'Content-Type: application/json' \
+      --data '{"wait_for_completion":true}'
     ```
-  request: ''
+  request: |-
+    **Request:**
+    ```json
+    {"wait_for_completion": true}
+    ```
   response: |-
-    **Response:**
+    **Response** (with `wait_for_completion`; without it, `data` is omitted):
     ```json
     {
         "success": true,
+        "data": {
+            "game_tick": 1,
+            "colony_wealth": 14279.2,
+            "colonist_count": 3,
+            "storyteller": "Cassandra",
+            "is_paused": true,
+            "program_state": "Playing",
+            "current_view": "Map",
+            "is_settings_open": false,
+            "is_mod_settings_open": false,
+            "map_count": 1
+        },
         "errors": [],
         "warnings": [],
-        "timestamp": "2025-12-20T10:02:00.000Z"
+        "timestamp": "2026-12-09T12:00:00Z"
     }
     ```
   method: POST
+  csharp_method: GameDevQuickStart
 /api/v1/game/start:
   desc: |-
+    Add optional `wait_for_completion: true` to return the new game state after
+    generation and all long events. Omit it or use `false` for the existing
+    immediate response. HTTP 504 / `operation_timeout` after 300 seconds does not
+    cancel generation. An overlapping start/load returns 409 while a waiting
+    request is pending.
+
     This endpoint starts a new RimWorld game with the specified
     configuration parameters. It initializes a new game world with
     the given storyteller, difficulty, map settings, and planet
@@ -755,7 +862,7 @@ desc: This controller handles the general game functions.
   curl: |-
     **Example:**
     ```bash
-    curl --request POST \
+    curl --request POST --max-time 330 \
     --url http://localhost:8765/api/v1/game/start \
     --header 'Content-Type: application/json' \
     --data '{
@@ -770,7 +877,8 @@ desc: This controller handles the general game functions.
         "overall_rainfall": 2,
         "overall_temperature": 2,
         "overall_population": 2,
-        "landmark_density": 2
+        "landmark_density": 2,
+        "wait_for_completion": true
     }'
     ```
   request: |-
@@ -788,20 +896,34 @@ desc: This controller handles the general game functions.
         "overall_rainfall": 2,
         "overall_temperature": 2,
         "overall_population": 2,
-        "landmark_density": 2
+        "landmark_density": 2,
+        "wait_for_completion": true
     }
     ```
   response: |-
-    **Response:**
+    **Response** (with `wait_for_completion`; without it, `data` is omitted):
     ```json
     {
         "success": true,
+        "data": {
+            "game_tick": 1,
+            "colony_wealth": 14279.2,
+            "colonist_count": 3,
+            "storyteller": "Cassandra",
+            "is_paused": true,
+            "program_state": "Playing",
+            "current_view": "Map",
+            "is_settings_open": false,
+            "is_mod_settings_open": false,
+            "map_count": 1
+        },
         "errors": [],
         "warnings": [],
-        "timestamp": "2025-12-20T10:03:00.000Z"
+        "timestamp": "2026-12-09T12:00:00Z"
     }
     ```
   method: POST
+  csharp_method: GameStart
 /api/v1/game/settings:
   desc: |-
     Retrieves the current game configuration settings. This endpoint

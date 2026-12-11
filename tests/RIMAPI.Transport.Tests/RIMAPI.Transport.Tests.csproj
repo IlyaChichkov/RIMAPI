@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Watson" Version="7.3.2" />
+    <Reference Include="Newtonsoft.Json"><HintPath>../../Libraries/Newtonsoft.Json.dll</HintPath></Reference>
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/HttpContext/RimApiContext.cs" Link="RimApiContext.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/HttpContext/WatsonTransport.cs" Link="WatsonTransport.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/HttpContext/ResponseBuilder.cs" Link="ResponseBuilder.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/HttpContext/ApiErrorCodes.cs" Link="ApiErrorCodes.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/GameCompletionWaiter.cs" Link="GameCompletionWaiter.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/Debug/GameLogBuffer.cs" Link="GameLogBuffer.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Models/Diagnostics/GameLogDto.cs" Link="GameLogDto.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Services/System/GameLogService/IGameLogService.cs" Link="IGameLogService.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Services/System/GameLogService/GameLogService.cs" Link="GameLogService.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Controllers/System/GameLogController.cs" Link="GameLogController.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/Routing/EndpointDescriptionAttribute.cs" Link="EndpointDescriptionAttribute.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Services/System/GameStateService/GameStepService.cs" Link="GameStepService.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Models/Game/GameStepDto.cs" Link="GameStepDto.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Models/Game/GameStateDto.cs" Link="GameStateDto.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Models/Camera/CameraDto.cs" Link="CameraDto.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/HttpContext/RequestParser.cs" Link="RequestParser.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/HttpContext/RimApiRequestExtensions.cs" Link="RimApiRequestExtensions.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/HttpContext/QueryFilter.cs" Link="QueryFilter.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/Caching/CachingService.cs" Link="CachingService.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/Caching/ICachingService.cs" Link="ICachingService.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Models/Server/ServerCacheDtos.cs" Link="ServerCacheDtos.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/Docs/DocumentationService.cs" Link="DocumentationService.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/BaseControllers/DocumentationController.cs" Link="DocumentationController.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Models/BuildingDto.cs" Link="BuildingDto.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Models/Common/PositionDto.cs" Link="PositionDto.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/HttpContext/CorsUtil.cs" Link="CorsUtil.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/Routing/Router.cs" Link="Router.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/Routing/RouteAttribute.cs" Link="RouteAttribute.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/Routing/AutoRouteRegistry.cs" Link="AutoRouteRegistry.cs" />
+  </ItemGroup>
+</Project>

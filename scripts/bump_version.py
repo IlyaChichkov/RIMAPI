@@ -1,65 +1,69 @@
-import sys
+"""Update RIMAPI release metadata without changing dependency versions."""
+
+import argparse
+from pathlib import Path
 import re
-import os
 import subprocess
 
-if len(sys.argv) < 2:
-    print("Usage: python bump_version.py <new_version>")
-    sys.exit(1)
 
-new_version = sys.argv[1]
+VERSION_FIELDS = {
+    "About/About.xml": r"(<modVersion>)([^<]*)(</modVersion>)",
+    "About/Manifest.xml": r"(<version>)([^<]*)(</version>)",
+    "Source/RIMAPI/RimApi.csproj": r"(<Version>)([^<]*)(</Version>)",
+    "docs/_api_macroses/controllers/_meta.yml": r'(?m)^(version:\s*")([^"\n]*)(")',
+}
 
-# Define the files and the specific regex patterns to replace safely
-files_to_update = [
-    {
-        "path": "About/About.xml",
-        "pattern": r"(<modVersion>).*?(</modVersion>)",
-        "replacement": rf"\g<1>{new_version}\g<2>",
-    },
-    {
-        "path": "About/Manifest.xml",
-        "pattern": r"(<version>).*?(</version>)",
-        "replacement": rf"\g<1>{new_version}\g<2>",
-    },
-    {
-        "path": "Source/RIMAPI/RimApi.csproj",
-        "pattern": r"(<Version>).*?(</Version>)",
-        "replacement": rf"\g<1>{new_version}\g<2>",
-    },
-    {
-        "path": ".config/dotnet-tools.json",
-        "pattern": r'("version":\s*").*?(")',
-        "replacement": rf"\g<1>{new_version}\g<2>",
-    },
-    {
-        "path": "docs/_api_macroses/controllers/_meta.yml",
-        "pattern": r'(version:\s*").*?(")',
-        "replacement": rf"\g<1>{new_version}\g<2>",
-    },
-    {
-        "path": "CHANGELOG.md",
-        "pattern": r"## \[Unreleased\]",
-        "replacement": f"## [Unreleased]\n\n## v{new_version}",
-    },
-]
 
-print(f"🚀 Bumping RIMAPI to version {new_version}...")
+def bump_version(root: Path, version: str, stage: bool = True) -> list[str]:
+    if not re.fullmatch(r"\d+\.\d+\.\d+(?:-[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*)?", version):
+        raise ValueError("Version must be x.y.z or an x.y.z-prerelease version")
 
-for file_info in files_to_update:
-    filepath = file_info["path"]
-    if os.path.exists(filepath):
-        with open(filepath, "r", encoding="utf-8") as f:
-            content = f.read()
+    # Validate every input before writing any file. Tool/dependency pins are unrelated.
+    updates = {}
+    current_versions = []
+    for name, pattern in VERSION_FIELDS.items():
+        content = (root / name).read_text(encoding="utf-8")
+        matches = list(re.finditer(pattern, content))
+        if len(matches) != 1:
+            raise ValueError(f"Expected exactly one version field in {name}")
+        current_versions.append(matches[0].group(2))
+        updated = re.sub(pattern, lambda match: match.group(1) + version + match.group(3), content)
+        if updated != content:
+            updates[name] = updated
 
-        updated_content = re.sub(
-            file_info["pattern"], file_info["replacement"], content
-        )
-
-        with open(filepath, "w", encoding="utf-8") as f:
-            f.write(updated_content)
-        print(f"✅ Updated {filepath}")
+    name = "CHANGELOG.md"
+    content = (root / name).read_text(encoding="utf-8")
+    if len(re.findall(r"(?m)^## \[Unreleased\]\s*$", content)) != 1:
+        raise ValueError("Expected exactly one [Unreleased] changelog heading")
+    existing = re.search(r"(?m)^## v" + re.escape(version) + r"(?:\s|$)", content)
+    if existing:
+        if any(current != version for current in current_versions):
+            raise ValueError(f"Release {version} already exists in the changelog")
     else:
-        print(f"⚠️ Warning: {filepath} not found.")
+        updates[name] = content.replace("## [Unreleased]", f"## [Unreleased]\n\n## v{version}", 1)
 
-subprocess.run(["git", "add", "-u"])
-print("\n✨ Version bumped and files staged! Ready for commit.")
+    for name, content in updates.items():
+        (root / name).write_text(content, encoding="utf-8")
+    if stage and updates:
+        subprocess.run(["git", "add", "--", *updates], cwd=root, check=True)
+    return list(updates)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("version", help="New mod version, such as 2.0.0")
+    parser.add_argument("--no-stage", action="store_true", help="Leave updated files unstaged")
+    args = parser.parse_args()
+    root = Path(__file__).resolve().parents[1]
+    try:
+        changed = bump_version(root, args.version, stage=not args.no_stage)
+    except (ValueError, OSError, subprocess.CalledProcessError) as error:
+        parser.exit(1, f"Cannot bump version: {error}\n")
+    for name in changed:
+        print(f"Updated {name}")
+    print(f"RIMAPI {args.version}: {len(changed)} files updated" +
+          (" (not staged)." if args.no_stage else "; inspect the staged diff before committing."))
+
+
+if __name__ == "__main__":
+    main()

@@ -42,6 +42,7 @@ namespace RIMAPI.Core
                 Settings = settings;
                 ServerIP = settings.serverIP;
                 Port = settings.serverPort;
+                var allowedOrigins = CorsUtil.ParseAllowedOrigins(settings.allowedOrigins);
                 LogApi.Info($"Settings loaded - IP: {ServerIP}, Port: {Port}");
 
                 // Initialize extension registry FIRST
@@ -63,13 +64,9 @@ namespace RIMAPI.Core
                 LogApi.Info($"EventRegistry resolved: {_eventRegistry != null}");
 
                 LogApi.Info("Initializing HTTP components...");
-#if RIMWORLD_1_7
                 _transport = new WatsonTransport(ServerIP, Port);
-#else
-                _transport = new HttpListenerTransport(ServerIP, Port);
-#endif
 
-                _router = new Router();
+                _router = new Router(allowedOrigins);
                 _requestQueue = new Queue<RimApiContext>();
 
                 LogApi.Info("Initializing route registry...");
@@ -104,14 +101,15 @@ namespace RIMAPI.Core
                 var services = new ServiceCollection();
 
                 // Register core services
+                services.AddSingleton<GameLogBuffer>(GameLogCapture.Buffer);
                 services.AddSingleton<RIMAPI_Settings>(Settings);
 
                 var cachingService = new CachingService(Settings);
                 services.AddSingleton<ICachingService>(cachingService);
 
-                // Create and register ExtensionRegistry
-                var extensionRegistry = new ExtensionRegistry();
-                services.AddSingleton<ExtensionRegistry>(extensionRegistry);
+                // Discovery, endpoint registration and documentation must share
+                // the same registry. A second instance hides loaded extensions from DI.
+                services.AddSingleton<ExtensionRegistry>(_extensionRegistry);
 
                 // Create instances first to avoid any DI issues
                 var gameDataService = new GameDataService(cachingService);
@@ -224,7 +222,8 @@ namespace RIMAPI.Core
                 LogApi.Info("Initializing extensions...");
 
                 // Discover extensions automatically via reflection
-                _extensionRegistry.DiscoverExtensions();
+                if (!_extensionRegistry.IsInitialized)
+                    _extensionRegistry.DiscoverExtensions();
 
                 // Register extension events
                 _extensionRegistry.RegisterExtensionEvents(_eventRegistry);
@@ -459,6 +458,8 @@ namespace RIMAPI.Core
             try
             {
                 LogApi.Info("Disposing API server...");
+
+                GameStateService.CancelPendingStep();
 
                 _transport?.Dispose();
                 _sseService?.Dispose();

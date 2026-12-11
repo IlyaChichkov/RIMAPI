@@ -203,3 +203,93 @@ desc: |-
     ```
   method: GET
   csharp_method: GetEndpoints
+/api/v1/dev/debug-actions:
+  desc: |-
+    Возвращает список отладочных действий (методов с атрибутом RimWorld
+    `LudeonTK.DebugActionAttribute`), объявленных игрой и всеми загруженными
+    модами. Необязательный параметр `filter` оставляет действия, у которых имя,
+    категория, сборка, тип, сигнатура или id содержат его, без учёта регистра.
+
+    `id` действия строится из сборки и сигнатуры метода, поэтому он не меняется
+    между перезапусками игры; у обобщённого метода id включает число его
+    параметров типа. Действия с параметрами, возвращаемым значением, требующие
+    экземпляр, открытые обобщённые методы и инструменты, которые действуют на
+    выбранную клетку карты, пешку или клетку мира, имеют `is_runnable: false`:
+    они есть в списке, но через API их запустить нельзя.
+  curl: |-
+    **Example:**
+    ```bash
+    curl --request GET \
+    --url 'http://localhost:8765/api/v1/dev/debug-actions?filter=Multiplayer'
+    ```
+  request: ''
+  response: |-
+    **Response:**
+    ```json
+    {
+        "success": true,
+        "data": {
+            "count": 1,
+            "filter": "Multiplayer",
+            "actions": [
+                {
+                    "id": "TXVsdGlwbGF5ZXJMaXZlVGVzdHN8TXVsdGlwbGF5ZXIuTGl2ZVRlc3RzLkFjdGlvbnMuSG9zdCgp",
+                    "name": "Live: host",
+                    "category": "Multiplayer live tests",
+                    "assembly": "MultiplayerLiveTests",
+                    "declaring_type": "Multiplayer.LiveTests.Actions",
+                    "signature": "Multiplayer.LiveTests.Actions.Host()",
+                    "is_runnable": true
+                }
+            ]
+        },
+        "errors": [],
+        "warnings": [],
+        "timestamp": "2026-12-06T12:00:00.0000000Z"
+    }
+    ```
+  method: GET
+  csharp_method: GetDebugActions
+/api/v1/dev/debug-actions/run:
+  desc: |-
+    Запускает одно отладочное действие из списка, заданное параметром `id`, в
+    игровом потоке. Запустить можно только действия с `is_runnable: true`.
+    Действие ведёт себя так, как определил его мод, со всеми побочными эффектами.
+    Как и в меню отладки, оно запускается только в тех состояниях игры, которые
+    оно допускает (главное меню, игра, карта, вид мира), и только если нужные ему
+    DLC активны.
+
+    Ошибки: отсутствующий `id`, действие, которое нельзя запустить, или действие,
+    не допустимое в текущем состоянии игры, дают `400`,
+    неизвестный `id` даёт `404`, а исключение в действии даёт `500` с текстом
+    исключения (полное исключение записывается в лог игры).
+  curl: |-
+    **Example:**
+    ```bash
+    curl --request POST \
+    --url 'http://localhost:8765/api/v1/dev/debug-actions/run?id=TXVsdGlwbGF5ZXJMaXZlVGVzdHN8TXVsdGlwbGF5ZXIuTGl2ZVRlc3RzLkFjdGlvbnMuSG9zdCgp' \
+    --header 'Content-Type: application/json' \
+    --data '{}'
+    ```
+  request: ''
+  response: |-
+    **Response:**
+    ```json
+    {
+        "success": true,
+        "data": {
+            "id": "TXVsdGlwbGF5ZXJMaXZlVGVzdHN8TXVsdGlwbGF5ZXIuTGl2ZVRlc3RzLkFjdGlvbnMuSG9zdCgp",
+            "name": "Live: host",
+            "category": "Multiplayer live tests",
+            "assembly": "MultiplayerLiveTests",
+            "declaring_type": "Multiplayer.LiveTests.Actions",
+            "signature": "Multiplayer.LiveTests.Actions.Host()",
+            "is_runnable": true
+        },
+        "errors": [],
+        "warnings": [],
+        "timestamp": "2026-12-06T12:00:00.0000000Z"
+    }
+    ```
+  method: POST
+  csharp_method: PostRunDebugAction

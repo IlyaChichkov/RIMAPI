@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.Text;
 using System.Threading.Tasks;
@@ -7,17 +8,19 @@ namespace RIMAPI.Http
 {
     /// <summary>
     /// Server-agnostic HTTP context passed to controllers, routers and extensions.
-    /// <para>Concrete implementations wrap the underlying HTTP server (System.Net.HttpListener on
-    /// RimWorld 1.5/1.6, Watson on RimWorld 1.7), so the rest of RIMAPI never depends on it.</para>
+    /// <para>The Watson transport wraps the underlying HTTP server, so controllers and extensions
+    /// never depend on transport-specific types.</para>
     /// </summary>
     public abstract class RimApiContext
     {
+        // Request parameters already used by the handler are not DTO filters.
+        internal HashSet<string> ParsedQueryParameters { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         public abstract RimApiRequest Request { get; }
         public abstract RimApiResponse Response { get; }
     }
 
     /// <summary>
-    /// Incoming HTTP request. Member names mirror System.Net.HttpListenerRequest.
+    /// Incoming HTTP request shared by controllers and extensions.
     /// </summary>
     public abstract class RimApiRequest
     {

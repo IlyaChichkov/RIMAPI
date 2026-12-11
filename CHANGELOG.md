@@ -1,6 +1,37 @@
 # Changelog
 ## [Unreleased]
 
+## v2.0.0 - 2026-12-11
+
+### Breaking
+- **RimWorld 1.7 Only:** The upcoming RIMAPI 2.0 targets .NET 10, Watson and Harmony 3. Support for RimWorld 1.5/1.6, the HttpListener transport and conditional compatibility code have been removed. Use RIMAPI 1.12.0 for those older game versions. Existing `/api/v1` routes and extension HTTP context interfaces are retained.
+
+### Changed
+- **Cache Defaults:** Caching and cache statistics logging default to disabled, with a default expiration of 60 seconds. New settings and missing XML fields use the same values; explicitly saved values are retained.
+- **Explicit API Errors:** Failed responses include `error_code`, and HTTP statuses are set explicitly rather than guessed from message text. Resource failures use `NotFound`; thrown errors remain 500 even if their text contains `not found`. `SendError` now honors its status argument. Missing/invalid query parameters and malformed JSON return 400, and confirmed-save validation retains its status. The existing one-argument `Fail` methods remain available and mean internal error; extension authors should use explicit factories/statuses.
+- **Build and Packaging:** Debug and Release now both target RimWorld 1.7, with `Release-1.7` retained as an alias. Release packaging validates metadata and all runtime dependencies and excludes legacy assembly directories.
+
+### Added
+- **Step Game Time:** `POST /api/v1/game/step` advances an explicitly paused game by 1–60000 normal simulation ticks and waits for completion, returning start/end ticks, actual progress and pause state. Work is bounded per frame; overlapping time/lifecycle/save requests return 409. Blocking game states and fast ecology are rejected. Interruptions and the 120-second timeout stop the step and report partial progress.
+- **Game Log History for Agents:** `GET /api/v1/dev/logs` exposes non-destructive game, engine and mod log history from RIMAPI initialization, including logged exceptions and optional stacks. Supports severity/text filters, ascending 64-bit cursors and pagination. A session token detects game restarts (409 / `log_session_changed`); eviction and text clipping are explicit. History survives save/load and API restarts, is bounded by entry count and retained text, and works independently of RIMAPI logging. Log polling omits routine request/response traces to prevent feedback.
+- **Optional Game Completion Wait:** `POST /api/v1/game/load`, `/game/start` and `/game/start/devquick` accept optional JSON `wait_for_completion`. With `true`, the response contains the requested game's state after its initialization and all long-event finalization; an existing `Playing` session does not satisfy the wait. The wait ends after 300 seconds with HTTP 504 / `operation_timeout`, without cancelling the operation. Overlapping start/load calls return 409 while a completion request is pending. Omitting the field retains the immediate scheduling response; devquick still accepts an empty body.
+- **Configurable Browser Origins:** Mod Settings now exposes a persisted CORS allowlist. `*` keeps the existing dashboard behavior, an empty value denies browser origins, and a comma-separated origin list restricts both preflight and actual requests before handlers execute. Settings apply after a server restart.
+- **Debug Action Endpoints:** Added `GET /api/v1/dev/debug-actions` to list the debug actions (`LudeonTK.DebugActionAttribute`) of the game and every loaded mod, with an optional case-insensitive `filter`, and `POST /api/v1/dev/debug-actions/run?id=` to run a parameterless static action on the game thread. Action ids are stable across restarts. *(by @romangr)*
+- **Confirmed Saves:** `POST /api/v1/game/save` accepts an optional `wait_for_write` field. When it is `true`, the endpoint answers once the save has run, with the file's `path`, `bytes` and game `tick`, or fails when the game did not write the file. It stops waiting after 120 seconds and answers with a timeout error; the queued save is not cancelled. Without it the endpoint behaves as before. *(by @romangr)*
+
+### Fixed
+- **Game Speed Confirmation:** Speed changes return 409 while player control is unavailable (including screen fades) or when the game rejects the value. Undefined speeds return 400. Success now confirms the requested speed instead of acknowledging a setter that silently ignored it.
+- **Release Preparation:** Version bumps preserve unrelated tool pins, validate all metadata before writing, and stage only changed release files. Corrected stale release instructions, README links and the update manifest branch.
+- **Cache Isolation:** Filtering a response no longer changes cached data for later clients, including nested collections and arrays. Game changes invalidate old colony data even when tick counters match. Definition selections have separate cache keys; caravan paths use a key per caravan, and world lists expire after their configured time. Cache type mismatches are misses, and unused hit ratios stay finite.
+- **Locale-Independent API:** Decimal queries, numeric filters, texture vector strings and JSON property names no longer depend on the host's language. Numeric queries reject non-finite values and overflow. Parsed request parameters no longer erase list responses by being reapplied as DTO filters.
+- **Routing and Discovery:** HTTP attributes register once, brace/colon path parameters match correctly, and the documentation export and extension-documentation routes are registered. Extension discovery and documentation share one registry; documentation resolves the actual extension ID independently of its display name. Normal startup no longer warns about a repeated discovery or controllers that declare no routes.
+- **Growing Zone Lookup:** The GET endpoint reads `zone_id` separately from `map_id`; missing maps and growing zones return 404 instead of 500 or an empty success.
+- **Documentation Corrections:** Shared GET/POST paths retain both entries in English/Russian reference pages and the compact index. Validation rejects duplicate YAML keys and checks each method/path pair. Fixed extension examples, broken links, stale documentation paths, spelling and deprecated emoji imports.
+- **Screenshots on RimWorld 1.7:** Unavailable rendering returns 503 / `capture_unavailable` instead of a successful black image. Captures wait for camera updates and a completed frame; `hide_ui` omits all OnGUI drawing while retaining map lighting and fog. Concurrent captures return 409, render resources are restored on failure, and native capture honors `hide_ui`, validates file names/position fields and handles an omitted body. English/Russian examples now match the actual request and data URI response. Native success still confirms scheduling rather than completed disk writing.
+- **Confirmed Saves Without Rendered UI:** `wait_for_write` saves no longer wait for the progress window to render before writing. The save remains a synchronous game-thread long event; non-waiting save behavior is retained.
+- **Query Parameters on RimWorld 1.7:** Query values are now URL-decoded on 1.7 as they are on 1.5/1.6. The Watson transport passed them on still percent-encoded, so a value with a space or other escaped character, such as `?filter=Live%3A%20host`, did not match. *(by @romangr)*
+- **Save Endpoint Docs:** The `POST /api/v1/game/save` example now sends `file_name` in the JSON body; the endpoint never read a `name` query parameter. *(by @romangr)*
+
 ## v1.12.0 - 2026-11-04
 
 ### Added
@@ -186,7 +217,7 @@ Update mod settings window
 
 ## v1.6.1
 
-Fix SSE in browsers: remove dublicate header "Allow-Origin" for SSE service
+Fix SSE in browsers: remove duplicate header "Allow-Origin" for SSE service
 
 ### Add Game State hooks
 
@@ -276,7 +307,7 @@ Small fixes
 
 ## v1.5.0
 
-Impliment API server launch at game menu screen (previously lauched when game map loaded).
+Implement API server launch at game menu screen (previously launched when game map loaded).
 
 Fix GetColonist, GetColonistDetailed output when colonist with Id not found to display error.
 
@@ -355,7 +386,7 @@ These changes are largely additive and designed to run alongside existing logic 
 
 Add examples and description for endpoints in documentation
 
-Insert them into auto generated api.md by macroses from api.yml
+Insert them into auto-generated api.md using macros from api.yml
 
 Add option to use json body for endpoints that accept parameters:
 - /api/v1/dev/console

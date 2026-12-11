@@ -29,7 +29,7 @@ namespace RIMAPI
 
         /// <summary>
         /// The IP address the HTTP server binds to.
-        /// <para>Default: 0.0.0.0 (listens on all available network interfaces)</para>
+        /// <para>Default: localhost (local connections only).</para>
         /// </summary>
         public string serverIP = "localhost";
 
@@ -38,6 +38,9 @@ namespace RIMAPI
         /// <para>Default: 8765</para>
         /// </summary>
         public int serverPort = 8765;
+
+        /// <summary>Comma-separated browser origins; * allows all, empty denies browser origins.</summary>
+        public string allowedOrigins = "*";
 
         /// <summary>
         /// The interval (in game ticks) at which the server refreshes its data cache.
@@ -69,15 +72,15 @@ namespace RIMAPI
 
         /// <summary>
         /// If true, cache hit/miss statistics will be logged to the console.
-        /// <para>Default: true</para>
+        /// <para>Default: false</para>
         /// </summary>
         public bool CacheLogStatistics = false;
 
         /// <summary>
         /// The default duration (in seconds) that cached data remains valid before expiry.
-        /// <para>Default: 10 seconds</para>
+        /// <para>Default: 60 seconds</para>
         /// </summary>
-        public int CacheDefaultExpirationSeconds = 10;
+        public int CacheDefaultExpirationSeconds = 60;
 
 
         // --- Properties with Change Triggers ---
@@ -143,11 +146,12 @@ namespace RIMAPI
             // Server Settings
             Scribe_Values.Look(ref serverIP, "serverIP", "localhost");
             Scribe_Values.Look(ref serverPort, "serverPort", 8765);
+            Scribe_Values.Look(ref allowedOrigins, "allowedOrigins", "*");
             Scribe_Values.Look(ref refreshIntervalTicks, "refreshIntervalTicks", 300);
 
             // Caching Settings
-            Scribe_Values.Look(ref EnableCaching, "enableCaching", true);
-            Scribe_Values.Look(ref CacheLogStatistics, "cacheLogStatistics", true);
+            Scribe_Values.Look(ref EnableCaching, "enableCaching", false);
+            Scribe_Values.Look(ref CacheLogStatistics, "cacheLogStatistics", false);
             Scribe_Values.Look(ref CacheDefaultExpirationSeconds, "cacheDefaultExpirationSeconds", 60);
 
             // Post-Load Initialization

@@ -1,5 +1,6 @@
 // RIMAPI/Http/RequestParser.cs
 using System;
+using System.Globalization;
 using System.Net;
 
 namespace RIMAPI.Http
@@ -151,7 +152,8 @@ namespace RIMAPI.Http
 
             string value = GetQueryStringValue(context, parameterName);
 
-            if (!float.TryParse(value, out float result))
+            if (!float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out float result)
+                || !float.IsFinite(result))
             {
                 throw new ParameterFormatException(parameterName, value, typeof(float));
             }
@@ -174,7 +176,8 @@ namespace RIMAPI.Http
 
             string value = GetQueryStringValue(context, parameterName);
 
-            if (!double.TryParse(value, out double result))
+            if (!double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double result)
+                || !double.IsFinite(result))
             {
                 throw new ParameterFormatException(parameterName, value, typeof(double));
             }
@@ -233,6 +236,8 @@ namespace RIMAPI.Http
             bool throwIfMissing = true
         )
         {
+            ValidateContextAndParameterName(context, parameterName);
+            context.ParsedQueryParameters.Add(parameterName);
             string value = context.Request.QueryString[parameterName];
 
             if (throwIfMissing && string.IsNullOrEmpty(value))

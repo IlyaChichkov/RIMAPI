@@ -38,7 +38,7 @@ namespace RIMAPI.Services
             try
             {
                 var pawn = PawnHelper.FindPawnById(pawnId);
-                if (pawn == null) return ApiResult<PawnInteractionStatusDto>.Fail($"Pawn {pawnId} not found.");
+                if (pawn == null) return ApiResult<PawnInteractionStatusDto>.NotFound($"Pawn {pawnId} not found.");
 
                 var interactions = pawn.interactions;
                 if (interactions == null) return ApiResult<PawnInteractionStatusDto>.Fail("Pawn has no interaction tracker.");
@@ -77,7 +77,7 @@ namespace RIMAPI.Services
                 var pawn = PawnHelper.FindPawnById(pawnId);
                 if (pawn == null)
                 {
-                    return ApiResult<PawnInteractionLogDto>.Fail($"Pawn {pawnId} not found.");
+                    return ApiResult<PawnInteractionLogDto>.NotFound($"Pawn {pawnId} not found.");
                 }
 
                 var playLog = Find.PlayLog;
@@ -192,7 +192,7 @@ namespace RIMAPI.Services
             try
             {
                 var pawn = PawnHelper.FindPawnById(pawnId);
-                if (pawn == null) return ApiResult<PawnRelationsDto>.Fail($"Pawn {pawnId} not found.");
+                if (pawn == null) return ApiResult<PawnRelationsDto>.NotFound($"Pawn {pawnId} not found.");
 
                 var result = new PawnRelationsDto
                 {
@@ -275,7 +275,7 @@ namespace RIMAPI.Services
             try
             {
                 var pawn = PawnHelper.FindPawnById(pawnId);
-                if (pawn == null) return ApiResult<List<PawnOpinionDto>>.Fail($"Pawn {pawnId} not found.");
+                if (pawn == null) return ApiResult<List<PawnOpinionDto>>.NotFound($"Pawn {pawnId} not found.");
 
                 var opinions = new List<PawnOpinionDto>();
                 var allPawns = ColonistsHelper.GetColonistsList();
@@ -348,13 +348,13 @@ namespace RIMAPI.Services
             try
             {
                 var initiator = PawnHelper.FindPawnById(request.InitiatorId);
-                if (initiator == null) return ApiResult.Fail($"Initiator {request.InitiatorId} not found.");
+                if (initiator == null) return ApiResult.NotFound($"Initiator {request.InitiatorId} not found.");
 
                 var recipient = PawnHelper.FindPawnById(request.RecipientId);
-                if (recipient == null) return ApiResult.Fail($"Recipient {request.RecipientId} not found.");
+                if (recipient == null) return ApiResult.NotFound($"Recipient {request.RecipientId} not found.");
 
                 var intDef = DefDatabase<InteractionDef>.GetNamed(request.InteractionDefName, false);
-                if (intDef == null) return ApiResult.Fail($"InteractionDef {request.InteractionDefName} not found.");
+                if (intDef == null) return ApiResult.NotFound($"InteractionDef {request.InteractionDefName} not found.");
 
                 bool success = initiator.interactions.TryInteractWith(recipient, intDef);
 
@@ -374,13 +374,13 @@ namespace RIMAPI.Services
             try
             {
                 var pawn1 = PawnHelper.FindPawnById(request.Pawn1Id);
-                if (pawn1 == null) return ApiResult.Fail($"Pawn {request.Pawn1Id} not found.");
+                if (pawn1 == null) return ApiResult.NotFound($"Pawn {request.Pawn1Id} not found.");
 
                 var pawn2 = PawnHelper.FindPawnById(request.Pawn2Id);
-                if (pawn2 == null) return ApiResult.Fail($"Pawn {request.Pawn2Id} not found.");
+                if (pawn2 == null) return ApiResult.NotFound($"Pawn {request.Pawn2Id} not found.");
 
                 var relDef = DefDatabase<PawnRelationDef>.GetNamed(request.RelationDefName, false);
-                if (relDef == null) return ApiResult.Fail($"PawnRelationDef {request.RelationDefName} not found.");
+                if (relDef == null) return ApiResult.NotFound($"PawnRelationDef {request.RelationDefName} not found.");
 
                 pawn1.relations.AddDirectRelation(relDef, pawn2);
                 return ApiResult.Ok();
@@ -396,13 +396,13 @@ namespace RIMAPI.Services
             try
             {
                 var pawn1 = PawnHelper.FindPawnById(request.Pawn1Id);
-                if (pawn1 == null) return ApiResult.Fail($"Pawn {request.Pawn1Id} not found.");
+                if (pawn1 == null) return ApiResult.NotFound($"Pawn {request.Pawn1Id} not found.");
 
                 var pawn2 = PawnHelper.FindPawnById(request.Pawn2Id);
-                if (pawn2 == null) return ApiResult.Fail($"Pawn {request.Pawn2Id} not found.");
+                if (pawn2 == null) return ApiResult.NotFound($"Pawn {request.Pawn2Id} not found.");
 
                 var relDef = DefDatabase<PawnRelationDef>.GetNamed(request.RelationDefName, false);
-                if (relDef == null) return ApiResult.Fail($"PawnRelationDef {request.RelationDefName} not found.");
+                if (relDef == null) return ApiResult.NotFound($"PawnRelationDef {request.RelationDefName} not found.");
 
                 if (pawn1.relations.DirectRelationExists(relDef, pawn2))
                 {

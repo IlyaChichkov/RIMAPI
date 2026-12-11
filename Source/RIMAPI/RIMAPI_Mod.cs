@@ -42,6 +42,7 @@ namespace RIMAPI
         /// </summary>
         public RIMAPI_Mod(ModContentPack content) : base(content)
         {
+            GameLogCapture.Initialize();
             Settings = GetSettings<RIMAPI_Settings>();
             InitializeHarmony();
         }
@@ -94,6 +95,9 @@ namespace RIMAPI
             list.Label("RIMAPI.ServerPortLabel".Translate());
             string bufferPort = Settings.serverPort.ToString();
             list.TextFieldNumeric(ref Settings.serverPort, ref bufferPort, 1, 65535);
+
+            list.Label("RIMAPI.AllowedOriginsLabel".Translate());
+            Settings.allowedOrigins = Widgets.TextField(list.GetRect(24f), Settings.allowedOrigins);
 
             list.Label("RIMAPI.RefreshIntervalLabel".Translate());
             string bufferRefresh = Settings.refreshIntervalTicks.ToString();

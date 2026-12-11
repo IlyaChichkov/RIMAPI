@@ -52,7 +52,7 @@ namespace RimworldRestApi.Controllers
         }
 
         [Post("/api/v1/camera/screenshot")]
-        [EndpointMetadata("Capture a screenshot of the game view. Supports resizing and format changes.")]
+        [EndpointMetadata("Capture a screenshot of the game view. Supports resizing and format changes.", Notes = "JSON: format (png/jpeg/jpg), quality, width, height, hide_ui (default true). Waits for a completed frame. Returns image.data_uri, metadata and game_context. Requires a loaded map and rendering window: 503/capture_unavailable; concurrent captures: 409/conflict.")]
         public async Task MakeScreenshot(RimApiContext context)
         {
             var request = await context.Request.ReadBodyAsync<CameraScreenshotRequestDto>();
@@ -61,7 +61,7 @@ namespace RimworldRestApi.Controllers
         }
 
         [Post("/api/v1/camera/screenshot/native")]
-        [EndpointMetadata("Moves the camera and saves a high-quality screenshot directly to the host machine's hard drive.")]
+        [EndpointMetadata("Moves the camera and saves a high-quality screenshot directly to the host machine's hard drive.", Notes = "JSON: optional file_name (base name), hide_ui (default true); center_x, center_z and positive zoom_level must be supplied together. Queues a PNG in the host save-data Screenshots folder; success does not confirm file completion. Camera stays at the requested position. 503/capture_unavailable without a rendered map; 409/conflict during another capture.")]
         public async Task TriggerNativeScreenshot(RimApiContext context)
         {
             var request = await context.Request.ReadBodyAsync<NativeScreenshotRequestDto>();

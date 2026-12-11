@@ -30,7 +30,7 @@ namespace RIMAPI.Core
 
         public void PublishEvent(string eventType, object data)
         {
-            // TODO: registeration of SSE events
+            // TODO: registration of SSE events
             // if (!IsEventTypeRegistered(eventType))
             // {
             //     Logger.Warning($"Attempted to publish unregistered event type: {eventType}");

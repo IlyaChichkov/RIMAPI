@@ -54,6 +54,7 @@ namespace RIMAPI.Core
                 docs.Sections.Add(
                     new DocumentationSection
                     {
+                        ExtensionId = extension.ExtensionId,
                         Name = extension.ExtensionName,
                         Description = $"Extension: {extension.ExtensionName} v{extension.Version}",
                         Endpoints = DocumentExtensionEndpointsWithExamples(extension.ExtensionId),
@@ -592,6 +593,8 @@ namespace RIMAPI.Core
 
     public class DocumentationSection
     {
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string ExtensionId { get; set; }
         public string Name { get; set; }
         public string Description { get; set; }
         public List<DocumentedEndpoint> Endpoints { get; set; } = new List<DocumentedEndpoint>();

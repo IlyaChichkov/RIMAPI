@@ -2,12 +2,13 @@
 <LanguageData>
   <RIMAPI.Version>Версия:</RIMAPI.Version>
   <RIMAPI.APIVersion>Версия API:</RIMAPI.APIVersion>
-  <RIMAPI.ServerIPLabel>IP-адрес REST-сервера (требуется перезагрузка):</RIMAPI.ServerIPLabel>
-  <RIMAPI.ServerPortLabel>Порт REST-сервера (требуется перезагрузка):</RIMAPI.ServerPortLabel>
+  <RIMAPI.ServerIPLabel>IP-адрес REST-сервера (перезапустите сервер):</RIMAPI.ServerIPLabel>
+  <RIMAPI.ServerPortLabel>Порт REST-сервера (перезапустите сервер):</RIMAPI.ServerPortLabel>
+  <RIMAPI.AllowedOriginsLabel>Разрешённые адреса браузерных клиентов: * или URL через запятую (перезапустите сервер):</RIMAPI.AllowedOriginsLabel>
   <RIMAPI.RefreshIntervalLabel>Интервал обновления (тики):</RIMAPI.RefreshIntervalLabel>
   <RIMAPI.RestartServer>Перезапустить сервер</RIMAPI.RestartServer>
-  <RIMAPI.EnableLogging>Включить логгирование:</RIMAPI.EnableLogging>
-  <RIMAPI.LoggingLevel>Уровень логгирования:</RIMAPI.LoggingLevel>
+  <RIMAPI.EnableLogging>Включить логирование:</RIMAPI.EnableLogging>
+  <RIMAPI.LoggingLevel>Уровень логирования:</RIMAPI.LoggingLevel>
   <RIMAPI.EnableCaching>Включить кэширование</RIMAPI.EnableCaching>
   <RIMAPI.CacheLogStatistics>Статистика журнала кэша</RIMAPI.CacheLogStatistics>
   <RIMAPI.CacheDefaultExpirationSeconds>Время жизни кэша по умолчанию (секунды)</RIMAPI.CacheDefaultExpirationSeconds>

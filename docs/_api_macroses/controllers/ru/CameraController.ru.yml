@@ -72,7 +72,20 @@ desc: |-
     }
     ```
 /api/v1/camera/screenshot:
-  desc: Делает скриншот текущего вида игры в формате base64-JPEG. Поддерживает изменение размера — опустите width/height для нативного разрешения.
+  desc: |-
+    Захватывает завершённый игровой кадр как PNG или JPEG в формате data URI.
+    Нужны загруженная карта и отрисовывающее окно игры; для автоматических прогонов
+    разверните окно и разбудите дисплей хоста. Без доступного кадра возвращает
+    HTTP 503 / `capture_unavailable`, при другом активном захвате — 409 / `conflict`.
+    `format`: `jpeg` (по умолчанию), `jpg` или `png`; другие форматы возвращают 400.
+    `quality`: качество JPEG, ограничивается диапазоном 1–100 (по умолчанию 75).
+    `width` / `height`: необязательны, ограничиваются диапазонами 16–7680 / 16–4320;
+    без них используется разрешение окна игры. Другие пропорции растягивают изображение.
+    `hide_ui`: по умолчанию true; на время захвата скрывает весь интерфейс OnGUI,
+    включая инструменты разработчика и окна модов. Освещение и туман карты сохраняются;
+    пользовательский режим скриншотов и настройки UI не меняются.
+    Ответ содержит `image.data_uri`, `metadata` (фактический формат, размеры и число
+    байтов изображения) и `game_context.current_tick`.
   method: POST
   tags:
   - UI
@@ -81,35 +94,40 @@ desc: |-
     **Example:**
     ```bash
     curl --request POST \
-    --url http://localhost:8765/api/v1/camera/screenshot \
-    --header 'content-type: application/json' \
-    --data '{"width": 1280, "height": 720}'
+      --url http://localhost:8765/api/v1/camera/screenshot \
+      --header 'content-type: application/json' \
+      --data '{"format":"png","width":640,"height":360,"hide_ui":true}'
     ```
   request: |-
     **Request:**
     ```json
-    {
-        "width": 1280,
-        "height": 720
-    }
+    {"format":"png","width":640,"height":360,"hide_ui":true}
     ```
   response: |-
     **Response:**
     ```json
     {
-        "success": true,
-        "data": {
-            "image": "/9j/4AAQSkZJRgAB...",
-            "width": 1280,
-            "height": 720
-        },
-        "errors": [],
-        "warnings": [],
-        "timestamp": "2025-12-09T19:16:06.4839322Z"
+      "success": true,
+      "data": {
+        "image": {"data_uri": "data:image/png;base64,..."},
+        "metadata": {"format": "png", "width": 640, "height": 360, "size_bytes": 200000},
+        "game_context": {"current_tick": 3804}
+      },
+      "errors": [], "warnings": [], "timestamp": "2026-12-09T16:00:00Z"
     }
     ```
 /api/v1/camera/screenshot/native:
-  desc: Перемещает камеру в указанную позицию и сохраняет высококачественный скриншот напрямую на диск хост-машины.
+  desc: |-
+    Ставит в очередь запись PNG в каталог `Screenshots` папки данных игры на хосте.
+    Ответ подтверждает постановку в очередь, а не завершение записи; файл проверяйте отдельно.
+    Ответ включает заданное или автоматически созданное базовое имя. `file_name` необязателен;
+    указывайте имя без пути и суффикса `.png`. Компоненты пути отклоняются с 400.
+    `hide_ui`: по умолчанию true; false включает интерфейс. Разрешение соответствует окну игры.
+    Для перемещения камеры передайте вместе `center_x`, `center_z` и положительный
+    `zoom_level`; все три числа должны быть конечными. Камера остаётся на новой позиции.
+    Захват ожидает обновления камеры и завершённого кадра. Как и `/camera/screenshot`,
+    требует загруженную карту и отрисовывающее окно (503 / `capture_unavailable`) и
+    отклоняет одновременные захваты (409 / `conflict`). Ошибки последующей записи попадают в лог игры.
   method: POST
   tags:
   - UI
@@ -118,27 +136,22 @@ desc: |-
     **Example:**
     ```bash
     curl --request POST \
-    --url http://localhost:8765/api/v1/camera/screenshot/native \
-    --header 'content-type: application/json' \
-    --data '{"x": 100, "z": 100, "path": "C:/screenshots/colony.png"}'
+      --url http://localhost:8765/api/v1/camera/screenshot/native \
+      --header 'content-type: application/json' \
+      --data '{"file_name":"colony","center_x":100,"center_z":100,"zoom_level":20,"hide_ui":false}'
     ```
   request: |-
     **Request:**
     ```json
-    {
-        "x": 100,
-        "z": 100,
-        "path": "C:/screenshots/colony.png"
-    }
+    {"file_name":"colony","center_x":100,"center_z":100,"zoom_level":20,"hide_ui":false}
     ```
   response: |-
     **Response:**
     ```json
     {
-        "success": true,
-        "errors": [],
-        "warnings": [],
-        "timestamp": "2025-12-09T19:16:06.4839322Z"
+      "success": true,
+      "data": "Native screenshot 'colony' queued successfully.",
+      "errors": [], "warnings": [], "timestamp": "2026-12-09T16:00:00Z"
     }
     ```
 /api/v1/camera/stream/start:

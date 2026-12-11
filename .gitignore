@@ -36,6 +36,7 @@ Thumbs.db
 *.cache
 tmp/
 lib/
+dist/
 
 # =========================
 # RimWorld Build Outputs

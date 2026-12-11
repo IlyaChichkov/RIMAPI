@@ -35,7 +35,7 @@ namespace RIMAPI.Core
 
             try
             {
-                switch (format.ToLower())
+                switch (format.ToLowerInvariant())
                 {
                     case "json":
                         var docs = _docService.GenerateDocumentation();
@@ -133,13 +133,22 @@ namespace RIMAPI.Core
 
         // Additional endpoint for specific extension documentation
         [Get("/api/v1/docs/extensions/{extensionId}")]
+        public Task GetExtensionDocumentation(RimApiContext context)
+        {
+            // Auto-routing accepts Task Handler(RimApiContext) only. Keep the
+            // two-argument overload callable for extensions, without a route attribute.
+            var extensionId = Uri.UnescapeDataString(context.Request.Url.AbsolutePath.TrimEnd('/').Split('/').Last());
+            return GetExtensionDocumentation(context, extensionId);
+        }
+
         public async Task GetExtensionDocumentation(RimApiContext context, string extensionId)
         {
             try
             {
                 var docs = _docService.GenerateDocumentation();
                 var extensionSection = docs.Sections.FirstOrDefault(s =>
-                    s.Name.Replace(" ", "").Equals(extensionId, StringComparison.OrdinalIgnoreCase)
+                    string.Equals(s.ExtensionId, extensionId, StringComparison.OrdinalIgnoreCase)
+                    || (s.ExtensionId == null && s.Name.Replace(" ", "").Equals(extensionId, StringComparison.OrdinalIgnoreCase))
                 );
 
                 if (extensionSection == null)
@@ -194,6 +203,8 @@ namespace RIMAPI.Core
         }
 
         [Get("/api/v1/docs/export")]
+        public Task ExportDocumentation(RimApiContext context) => ExportDocumentation(context, false);
+
         public async Task ExportDocumentation(RimApiContext context, bool saveFile = false)
         {
             try
@@ -203,7 +214,7 @@ namespace RIMAPI.Core
                 string fileName;
                 string contentType;
 
-                switch (format.ToLower())
+                switch (format.ToLowerInvariant())
                 {
                     case "json":
                         var docs = _docService.GenerateDocumentation();

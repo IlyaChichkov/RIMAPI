@@ -58,7 +58,7 @@ namespace RIMAPI.Services
             ConceptDef concept = DefDatabase<ConceptDef>.GetNamedSilentFail(defName);
             if (concept == null)
             {
-                return ApiResult<LearningConceptDto>.Fail($"Concept with defName '{defName}' not found.");
+                return ApiResult<LearningConceptDto>.NotFound($"Concept with defName '{defName}' not found.");
             }
 
             return ApiResult<LearningConceptDto>.Ok(ToDto(concept));
@@ -71,7 +71,7 @@ namespace RIMAPI.Services
             ConceptDef concept = DefDatabase<ConceptDef>.GetNamedSilentFail(request.DefName);
             if (concept == null)
             {
-                return ApiResult<bool>.Fail($"Concept with defName '{request.DefName}' not found.");
+                return ApiResult<bool>.NotFound($"Concept with defName '{request.DefName}' not found.");
             }
 
             bool currentlyComplete = PlayerKnowledgeDatabase.IsComplete(concept);

@@ -31,6 +31,9 @@ desc: Этот контроллер обрабатывает общие игро
   desc: |-
     Устанавливает текущую скорость игрового времени.
 
+    Возвращает 400 для неизвестной скорости и 409 без игры Playing, во время затемнения/потери управления,
+    при активном пошаговом продвижении или отклонении команды игрой. Успех подтверждает применение скорости.
+
     !!! info
         **Значения скорости:**
         ```json
@@ -59,6 +62,41 @@ desc: Этот контроллер обрабатывает общие игро
     }
     ```
   method: POST
+/api/v1/game/step:
+  method: POST
+  desc: |-
+    Продвигает игру в состоянии Playing ровно на `ticks` обычных тиков симуляции и ждёт завершения.
+    Обязательное целое JSON-число `ticks`: от 1 до 60000 (одни игровые сутки).
+    Сначала поставьте игру на паузу: `POST /api/v1/game/speed?speed=0`. После шага пауза сохраняется.
+    Выполнение распределено между кадрами, поэтому чтение API и SSE остаются доступны.
+
+    400: отсутствующее или неверное число тиков. 409: игра запущена без паузы, недоступна,
+    открыт блокирующий диалог, ожидается long event, включён fast ecology или уже выполняется шаг.
+    Во время шага speed/save/start/load/menu/quit возвращают 409.
+    Диалог, внешнее изменение тика/скорости, смена игры или ошибка останавливают шаг.
+    Через 120 секунд ожидания возвращается 504 / `operation_timeout`, дальнейшее продвижение прекращается.
+    Ошибки после принятия запроса содержат частичный результат в `data`. Перед повтором проверьте
+    `ticks_advanced`: повтор запроса после таймаута может продвинуть время дважды.
+    Закрытие HTTP-соединения не отменяет шаг. Зависший внутри игрового потока тик нельзя прервать.
+    Точное число тиков не гарантирует детерминированность поведения модов.
+  curl: |-
+    ```bash
+    curl --request POST 'http://localhost:8765/api/v1/game/speed?speed=0'
+    curl --request POST 'http://localhost:8765/api/v1/game/step' \
+      --header 'Content-Type: application/json' --data '{"ticks":60}'
+    ```
+  request: |-
+    ```json
+    {"ticks":60}
+    ```
+  response: |-
+    ```json
+    {
+      "success": true,
+      "data": {"start_tick":120, "end_tick":180, "ticks_advanced":60, "is_paused":true},
+      "errors": [], "warnings": [], "timestamp":"2026-12-11T12:00:00Z"
+    }
+    ```
 /api/v1/game/settings/run-in-background:
   desc: Получает текущее состояние настройки «Работа в фоновом режиме».
   curl: |-
@@ -187,8 +225,8 @@ desc: Этот контроллер обрабатывает общие игро
             "author": "RedEyeDev",
             "description": "RIMAPI is a mod...",
             "url": "https://...",
-            "version": "1.9.0",
-            "supported_versions": ["1.5", "1.6"],
+            "version": "2.0.0",
+            "supported_versions": ["1.7"],
             "root_dir": "..."
             }
         ],
@@ -669,67 +707,140 @@ desc: Этот контроллер обрабатывает общие игро
     ```
   method: POST
 /api/v1/game/save:
-  desc: Сохраняет текущее состояние игры в файл с указанным именем.
+  desc: |-
+    Сохраняет текущую игру под именем `file_name` в папку сохранений. В режиме
+    «одна жизнь» используется собственное имя сохранения игры, а `file_name`
+    игнорируется.
+
+    По умолчанию сохранение ставится в очередь, и ответ приходит сразу, до записи
+    файла. С `wait_for_write: true` ответ приходит только после сохранения:
+    `success: true` с путём к файлу `path`, размером в `bytes` и игровым `tick`,
+    когда файл перезаписан, или `success: false`, если игра его не записала
+    (причина в логе игры). Если сохранение не выполнилось за 120 секунд,
+    например потому что завис предыдущий long event, запрос завершается ошибкой
+    таймаута; сохранение из очереди не отменяется и может ещё выполниться.
   curl: |-
     **Example:**
     ```bash
     curl --request POST \
-    --url "http://localhost:8765/api/v1/game/save?name=MyApiSave"
+    --url 'http://localhost:8765/api/v1/game/save' \
+    --header 'Content-Type: application/json' \
+    --data '{"file_name": "MyApiSave", "wait_for_write": true}'
     ```
-  request: ''
+  request: |-
+    **Request:**
+    ```json
+    {
+        "file_name": "MyApiSave",
+        "wait_for_write": true
+    }
+    ```
   response: |-
-    **Response:**
+    **Response** (with `wait_for_write`; without it, `data` is omitted):
     ```json
     {
         "success": true,
+        "data": {
+            "file_name": "MyApiSave",
+            "path": "/Users/me/Library/Application Support/RimWorld/Saves/MyApiSave.rws",
+            "bytes": 2483201,
+            "tick": 182340
+        },
         "errors": [],
         "warnings": [],
-        "timestamp": "2025-12-20T10:00:00.000Z"
+        "timestamp": "2026-12-06T12:00:00.0000000Z"
     }
     ```
   method: POST
+  csharp_method: GameSave
 /api/v1/game/load:
-  desc: Пытается загрузить состояние игры из файла сохранения с указанным именем.
+  desc: |-
+    Загружает сохранение `file_name`. Без `wait_for_completion` ответ подтверждает только постановку в очередь. С `true` ответ содержит состояние запрошенной игры после загрузки и завершения long events, включая паузу после загрузки. Предыдущая сессия Playing не считается завершением. Диалоги несовпадения версий или модов по-прежнему требуют решения. Через 300 секунд ожидание заканчивается HTTP 504 / `operation_timeout`; загрузка не отменяется и может завершиться позже. Не повторяйте запрос вслепую.
   curl: |-
     **Example:**
     ```bash
-    curl --request GET \
-    --url "http://localhost:8765/api/v1/game/load?name=MyApiSave"
+    curl --request POST --max-time 330 \
+      --url http://localhost:8765/api/v1/game/load \
+      --header 'Content-Type: application/json' \
+      --data '{"file_name":"MyApiSave","check_version":true,"wait_for_completion":true}'
     ```
-  request: ''
+  request: |-
+    **Request:**
+    ```json
+    {"file_name": "MyApiSave", "check_version": true, "skip_mod_mismatch": false, "wait_for_completion": true}
+    ```
   response: |-
-    **Response:**
+    **Response** (with `wait_for_completion`; without it, `data` is omitted):
     ```json
     {
         "success": true,
+        "data": {
+            "game_tick": 1,
+            "colony_wealth": 14279.2,
+            "colonist_count": 3,
+            "storyteller": "Cassandra",
+            "is_paused": true,
+            "program_state": "Playing",
+            "current_view": "Map",
+            "is_settings_open": false,
+            "is_mod_settings_open": false,
+            "map_count": 1
+        },
         "errors": [],
         "warnings": [],
-        "timestamp": "2025-12-20T10:01:00.000Z"
+        "timestamp": "2026-12-09T12:00:00Z"
     }
     ```
   method: POST
+  csharp_method: GameLoad
 /api/v1/game/start/devquick:
-  desc: Немедленно запускает новую игру, используя конфигурацию разработчика «быстрый старт», минуя выбор персонажей и места высадки. Это полезно для быстрого тестирования.
+  desc: |-
+    Создаёт быструю тестовую игру. JSON-тело необязательно: пустое тело или `wait_for_completion: false` сохраняет немедленный ответ о постановке в очередь. С `true` возвращает состояние новой игры после генерации карты и завершения всех long events. HTTP 504 / `operation_timeout` через 300 секунд не отменяет генерацию. Пока start/load ожидает завершения, другой start/load возвращает 409.
   curl: |-
     **Example:**
     ```bash
-    curl --request POST \
-    --url http://localhost:8765/api/v1/game/start/devquick
+    curl --request POST --max-time 330 \
+      --url http://localhost:8765/api/v1/game/start/devquick \
+      --header 'Content-Type: application/json' \
+      --data '{"wait_for_completion":true}'
     ```
-  request: ''
+  request: |-
+    **Request:**
+    ```json
+    {"wait_for_completion": true}
+    ```
   response: |-
-    **Response:**
+    **Response** (with `wait_for_completion`; without it, `data` is omitted):
     ```json
     {
         "success": true,
+        "data": {
+            "game_tick": 1,
+            "colony_wealth": 14279.2,
+            "colonist_count": 3,
+            "storyteller": "Cassandra",
+            "is_paused": true,
+            "program_state": "Playing",
+            "current_view": "Map",
+            "is_settings_open": false,
+            "is_mod_settings_open": false,
+            "map_count": 1
+        },
         "errors": [],
         "warnings": [],
-        "timestamp": "2025-12-20T10:02:00.000Z"
+        "timestamp": "2026-12-09T12:00:00Z"
     }
     ```
   method: POST
+  csharp_method: GameDevQuickStart
 /api/v1/game/start:
   desc: |-
+    Добавьте необязательное `wait_for_completion: true`, чтобы получить состояние
+    новой игры после генерации и завершения long events. Без поля или с `false`
+    сохраняется немедленный ответ. HTTP 504 / `operation_timeout` через 300 секунд
+    не отменяет генерацию. Пока запрос ожидает завершения, другой start/load
+    возвращает 409.
+
     Эта конечная точка запускает новую игру RimWorld с указанными
     параметрами конфигурации. Она инициализирует новый игровой мир с
     заданным рассказчиком, сложностью, настройками карты и параметрами
@@ -755,7 +866,7 @@ desc: Этот контроллер обрабатывает общие игро
   curl: |-
     **Example:**
     ```bash
-    curl --request POST \
+    curl --request POST --max-time 330 \
     --url http://localhost:8765/api/v1/game/start \
     --header 'Content-Type: application/json' \
     --data '{
@@ -770,7 +881,8 @@ desc: Этот контроллер обрабатывает общие игро
         "overall_rainfall": 2,
         "overall_temperature": 2,
         "overall_population": 2,
-        "landmark_density": 2
+        "landmark_density": 2,
+        "wait_for_completion": true
     }'
     ```
   request: |-
@@ -788,20 +900,34 @@ desc: Этот контроллер обрабатывает общие игро
         "overall_rainfall": 2,
         "overall_temperature": 2,
         "overall_population": 2,
-        "landmark_density": 2
+        "landmark_density": 2,
+        "wait_for_completion": true
     }
     ```
   response: |-
-    **Response:**
+    **Response** (with `wait_for_completion`; without it, `data` is omitted):
     ```json
     {
         "success": true,
+        "data": {
+            "game_tick": 1,
+            "colony_wealth": 14279.2,
+            "colonist_count": 3,
+            "storyteller": "Cassandra",
+            "is_paused": true,
+            "program_state": "Playing",
+            "current_view": "Map",
+            "is_settings_open": false,
+            "is_mod_settings_open": false,
+            "map_count": 1
+        },
         "errors": [],
         "warnings": [],
-        "timestamp": "2025-12-20T10:03:00.000Z"
+        "timestamp": "2026-12-09T12:00:00Z"
     }
     ```
   method: POST
+  csharp_method: GameStart
 /api/v1/game/settings:
   desc: |-
     Возвращает текущие настройки конфигурации игры. Эта конечная точка

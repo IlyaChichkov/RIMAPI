@@ -15,7 +15,7 @@ namespace RIMAPI.Services
             try
             {
                 var map = MapHelper.GetMapByID(mapId);
-                if (map == null) return ApiResult<List<PawnDto>>.Fail($"Map {mapId} not found.");
+                if (map == null) return ApiResult<List<PawnDto>>.NotFound($"Map {mapId} not found.");
 
                 var result = new List<PawnDto>();
 
@@ -40,7 +40,7 @@ namespace RIMAPI.Services
             try
             {
                 var pawn = PawnHelper.FindPawnById(pawnId);
-                if (pawn == null) return ApiResult<PawnDetailedDto>.Fail($"Pawn {pawnId} not found.");
+                if (pawn == null) return ApiResult<PawnDetailedDto>.NotFound($"Pawn {pawnId} not found.");
 
                 var details = PawnHelper.PawnToDetailedDto(pawn);
                 return ApiResult<PawnDetailedDto>.Ok(details);
@@ -56,7 +56,7 @@ namespace RIMAPI.Services
             try
             {
                 var pawn = PawnHelper.FindPawnById(pawnId);
-                if (pawn == null) return ApiResult<PawnInventoryDto>.Fail($"Pawn {pawnId} not found.");
+                if (pawn == null) return ApiResult<PawnInventoryDto>.NotFound($"Pawn {pawnId} not found.");
 
                 var inventory = PawnHelper.GetPawnInventory(pawn);
 
