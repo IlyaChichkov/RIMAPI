@@ -1,6 +1,10 @@
 import os
 import re
 import yaml
+if __package__:
+    from .api_yaml import iter_endpoints, load_api_yaml
+else:
+    from api_yaml import iter_endpoints, load_api_yaml
 
 # Configuration paths
 CS_DIR = os.path.join("Source", "RIMAPI", "RimworldRestApi")
@@ -45,7 +49,7 @@ def get_csharp_routes():
 
                 matches = ROUTE_REGEX.findall(content)
                 for method, path in matches:
-                    csharp_data[controller_name][path] = method.upper()
+                    csharp_data[controller_name].setdefault(path, set()).add(method.upper())
 
     return csharp_data
 
@@ -78,7 +82,7 @@ def fix_yaml_methods():
             # Read the YAML
             with open(filepath, "r", encoding="utf-8") as f:
                 try:
-                    data = yaml.safe_load(f)
+                    data = load_api_yaml(f)
                 except Exception as e:
                     print(f"❌ Error reading {filepath}: {e}")
                     continue
@@ -89,14 +93,13 @@ def fix_yaml_methods():
             made_changes = False
 
             # Compare YAML endpoints to C# truth
-            for path, endpoint_data in data.items():
+            for key, path, yml_method, endpoint_data in iter_endpoints(data):
                 if path.startswith("/"):
                     # Look up what the C# file says this path should be
-                    cs_method = cs_routes[controller_name].get(path)
+                    cs_methods = cs_routes[controller_name].get(path, set())
+                    cs_method = next(iter(cs_methods)) if len(cs_methods) == 1 else None
 
                     if cs_method:
-                        yml_method = endpoint_data.get("method", "GET").upper()
-
                         # If they don't match (or if YAML is missing the method entirely)
                         if yml_method != cs_method or "method" not in endpoint_data:
                             endpoint_data["method"] = cs_method

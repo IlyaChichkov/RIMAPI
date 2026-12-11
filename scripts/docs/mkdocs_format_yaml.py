@@ -8,10 +8,8 @@ def make_yaml():
     # Keep block style for multi-line strings instead of collapsing to flow style
     y.default_flow_style = False
     y.width = float("inf")  # Prevents random line wrapping
-    # YAML keys must be unique; when a file has duplicate route keys (e.g. GET
-    # and POST on the same path), don't crash — keep the last occurrence, which
-    # matches pyyaml's silent behaviour and what the checker already relies on.
-    y.allow_duplicate_keys = True
+    # Refuse duplicate keys instead of silently deleting one method's documentation.
+    y.allow_duplicate_keys = False
     return y
 
 

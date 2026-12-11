@@ -694,15 +694,15 @@ desc: |-
     }
     ```
   method: GET
-/api/v1/map/zone/growing:
+GET /api/v1/map/zone/growing:
   desc: |-
-    Returns detailed information about all growing zones on the map,
-    including their plant types, growth progress, and zone settings.
+    Returns detailed information about one growing zone selected by map_id and zone_id,
+    including its plant type, growth progress, and zone settings.
   curl: |-
     **Example:**
     ```bash
-    curl --request POST \
-    --url http://localhost:8765/api/v1/map/zone/growing?map_id=0
+    curl --request GET \
+    --url 'http://localhost:8765/api/v1/map/zone/growing?map_id=0&zone_id=1'
     ```
   request: ''
   response: |-
@@ -1116,7 +1116,7 @@ desc: |-
   method: POST
   csharp_method: SetBuildingPower
 
-/api/v1/map/zone/growing:
+POST /api/v1/map/zone/growing:
   desc: Create a new growing zone for a specific plant type across a list of targeted cells. Cells that are out of bounds or already occupied by other zones will be skipped.
   curl: |-
     **Example:**

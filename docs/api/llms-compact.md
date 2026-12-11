@@ -13,7 +13,7 @@ RIMAPI initialization and does not import old Player.log files. See [the full co
 {% for controller_name, controller in current_api.controllers.items() %}
 {% for path, data in controller.items() %}
 {% if path.startswith('/') %}
-{{ data.method | default('GET') | upper }} {{ path }} - {{ data.desc | striptags | replace('\n', ' ') | truncate(150) }}
+{{ data.method | default('GET') | upper }} {{ data.path | default(path) }} - {{ data.desc | striptags | replace('\n', ' ') | truncate(150) }}
 {% endif %}
 {% endfor %}
 {% endfor %}
