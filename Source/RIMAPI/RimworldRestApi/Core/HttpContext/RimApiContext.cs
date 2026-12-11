@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.Text;
 using System.Threading.Tasks;
@@ -12,6 +13,8 @@ namespace RIMAPI.Http
     /// </summary>
     public abstract class RimApiContext
     {
+        // Request parameters already used by the handler are not DTO filters.
+        internal HashSet<string> ParsedQueryParameters { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         public abstract RimApiRequest Request { get; }
         public abstract RimApiResponse Response { get; }
     }

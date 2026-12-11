@@ -15,6 +15,9 @@ namespace RIMAPI.Core
     /// </summary>
     public static class QueryFilter
     {
+        private static readonly MethodInfo MemberwiseCloneMethod = typeof(object).GetMethod(
+            "MemberwiseClone", BindingFlags.Instance | BindingFlags.NonPublic);
+
         /// <summary>
         /// Applies filters from the query string to the provided collection.
         /// </summary>
@@ -47,18 +50,17 @@ namespace RIMAPI.Core
                 return result;
 
             // If the result itself is a collection, filter it directly
-            if (result is IEnumerable enumerable && !(result is string))
+            if (result is IEnumerable && !(result is string))
             {
                 var itemType = GetEnumerableItemType(result.GetType());
                 if (itemType != null)
                 {
-                    var method = typeof(QueryFilter).GetMethod("Apply", BindingFlags.Public | BindingFlags.Static);
-                    var genericMethod = method.MakeGenericMethod(itemType);
-                    return genericMethod.Invoke(null, new object[] { result, query });
+                    return FilterCollection(result, result.GetType(), itemType, query);
                 }
                 return result;
             }
 
+            object filteredResult = result;
             var properties = result.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance);
             foreach (var prop in properties)
             {
@@ -100,29 +102,36 @@ namespace RIMAPI.Core
                         var itemType = GetEnumerableItemType(prop.PropertyType);
                         if (itemType != null)
                         {
-                            var method = typeof(QueryFilter).GetMethod("Apply", BindingFlags.Public | BindingFlags.Static);
-                            var genericMethod = method.MakeGenericMethod(itemType);
-                            var filteredList = genericMethod.Invoke(null, new object[] { propValue, subQuery });
-                            
                             if (prop.CanWrite)
                             {
-                                if (prop.PropertyType.IsAssignableFrom(filteredList.GetType()))
-                                {
-                                    prop.SetValue(result, filteredList);
-                                }
-                                else
-                                {
-                                    var listType = typeof(List<>).MakeGenericType(itemType);
-                                    var list = Activator.CreateInstance(listType, filteredList);
-                                    prop.SetValue(result, list);
-                                }
+                                // Replace collections on a response-local shallow copy,
+                                // never on the DTO retained in the cache.
+                                if (ReferenceEquals(filteredResult, result))
+                                    filteredResult = MemberwiseCloneMethod.Invoke(result, null);
+                                prop.SetValue(filteredResult, FilterCollection(propValue, prop.PropertyType, itemType, subQuery));
                             }
                         }
                     }
                 }
             }
 
-            return result;
+            return filteredResult;
+        }
+
+        private static object FilterCollection(object collection, Type collectionType, Type itemType, NameValueCollection query)
+        {
+            var method = typeof(QueryFilter).GetMethod(nameof(Apply), BindingFlags.Public | BindingFlags.Static)
+                .MakeGenericMethod(itemType);
+            var filtered = method.Invoke(null, new[] { collection, query });
+            if (collectionType.IsInstanceOfType(filtered)) return filtered;
+            if (collectionType.IsArray)
+            {
+                var items = ((IEnumerable)filtered).Cast<object>().ToArray();
+                var array = Array.CreateInstance(itemType, items.Length);
+                for (int i = 0; i < items.Length; i++) array.SetValue(items[i], i);
+                return array;
+            }
+            return Activator.CreateInstance(collectionType, filtered);
         }
 
         private static bool Matches(object item, string key, string value)
@@ -214,7 +223,7 @@ namespace RIMAPI.Core
                 if (bool.TryParse(expectedValue, out bool b))
                     return (bool)actualValue == b;
                 
-                var lower = expectedValue.ToLower();
+                var lower = expectedValue.ToLowerInvariant();
                 if (lower == "1" || lower == "true" || lower == "yes") return (bool)actualValue == true;
                 if (lower == "0" || lower == "false" || lower == "no") return (bool)actualValue == false;
                 return false;
@@ -222,9 +231,9 @@ namespace RIMAPI.Core
 
             if (IsNumericType(type))
             {
-                if (double.TryParse(expectedValue, NumberStyles.Any, CultureInfo.InvariantCulture, out double exp) &&
-                    double.TryParse(actualValue.ToString(), NumberStyles.Any, CultureInfo.InvariantCulture, out double act))
+                if (double.TryParse(expectedValue, NumberStyles.Float, CultureInfo.InvariantCulture, out double exp))
                 {
+                    double act = Convert.ToDouble(actualValue, CultureInfo.InvariantCulture);
                     return Math.Abs(act - exp) < 0.0001;
                 }
             }
@@ -248,13 +257,13 @@ namespace RIMAPI.Core
         {
             if (string.IsNullOrEmpty(input)) return input;
             var result = new StringBuilder();
-            result.Append(char.ToLower(input[0]));
+            result.Append(char.ToLowerInvariant(input[0]));
             for (int i = 1; i < input.Length; i++)
             {
                 if (char.IsUpper(input[i]))
                 {
                     result.Append('_');
-                    result.Append(char.ToLower(input[i]));
+                    result.Append(char.ToLowerInvariant(input[i]));
                 }
                 else
                 {
@@ -273,8 +282,8 @@ namespace RIMAPI.Core
 
         private static bool IsReservedKey(string key)
         {
-            var reserved = new[] { "format", "map_id", "token", "api_key" };
-            return reserved.Contains(key.ToLower());
+            var reserved = new[] { "format", "map_id", "token", "api_key", "include", "filter" };
+            return reserved.Contains(key.ToLowerInvariant());
         }
     }
 }

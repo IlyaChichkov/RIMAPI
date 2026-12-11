@@ -21,13 +21,13 @@ namespace RIMAPI.Services
         {
             if (string.IsNullOrEmpty(input)) return input;
             var result = new System.Text.StringBuilder();
-            result.Append(char.ToLower(input[0]));
+            result.Append(char.ToLowerInvariant(input[0]));
             for (int i = 1; i < input.Length; i++)
             {
                 if (char.IsUpper(input[i]))
                 {
                     result.Append('_');
-                    result.Append(char.ToLower(input[i]));
+                    result.Append(char.ToLowerInvariant(input[i]));
                 }
                 else
                 {

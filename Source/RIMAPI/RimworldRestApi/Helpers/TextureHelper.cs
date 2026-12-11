@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Reflection;
 using RIMAPI.Core;
@@ -737,18 +738,20 @@ namespace RIMAPI.Helpers
             float y = origin.y;
 
             // Parse X component
-            if (parts[0].ToLower() != "same")
+            if (!parts[0].Equals("same", StringComparison.OrdinalIgnoreCase))
             {
-                if (float.TryParse(parts[0], out float parsedX))
+                if (float.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out float parsedX)
+                    && float.IsFinite(parsedX))
                 {
                     x = parsedX;
                 }
             }
 
             // Parse Y component
-            if (parts[1].ToLower() != "same")
+            if (!parts[1].Equals("same", StringComparison.OrdinalIgnoreCase))
             {
-                if (float.TryParse(parts[1], out float parsedY))
+                if (float.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out float parsedY)
+                    && float.IsFinite(parsedY))
                 {
                     y = parsedY;
                 }

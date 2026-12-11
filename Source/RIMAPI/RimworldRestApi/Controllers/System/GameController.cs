@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Threading.Tasks;
+using Newtonsoft.Json;
 using RIMAPI.Core;
 using RIMAPI.Http;
 using RIMAPI.Models;
@@ -177,7 +178,7 @@ namespace RIMAPI.Controllers
 
             await _cachingService.CacheAwareResponseAsync(
                 context,
-                "/api/v1/def/all",
+                "/api/v1/def/all:" + JsonConvert.SerializeObject(body?.Filters),
                 dataFactory: () => Task.FromResult(_gameDataService.GetAllDefs(body)),
                 expiration: TimeSpan.FromMinutes(5),
                 priority: CachePriority.Normal,
