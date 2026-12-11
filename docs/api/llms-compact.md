@@ -8,6 +8,13 @@ A `409/log_session_changed` requires a new session and cursor. This history star
 RIMAPI initialization and does not import old Player.log files. See [the full contract](system.md#log-cursors-for-agents).
 
 {# FORCE ENGLISH: Bypasses the i18n overwrite loop and fixes Windows encoding bugs #}
+Workshop uploads require JSON `package_id` and matching `published_file_id` string.
+POST `/api/v1/mods/workshop/upload` acknowledges an operation; poll
+`/api/v1/mods/workshop/uploads/{operation_id}` until its status is known. Only
+`succeeded` confirms completion; `unknown` blocks new uploads. History survives API
+restart, not game-process restart. Native metadata, baking and generated change notes
+follow the game; unknown request fields are rejected.
+
 {% set current_api = api_data['en'] %}
 
 {% for controller_name, controller in current_api.controllers.items() %}

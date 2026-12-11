@@ -131,6 +131,9 @@ namespace RIMAPI.Core
                 // Auto-discover and register all controllers and services
                 RegisterDiscoveredComponents(services);
 
+                // Native uploads/callbacks outlive an HTTP server restart.
+                services.AddSingleton<IWorkshopUploadService>(WorkshopUploadRuntime.Service);
+
                 // Register extension services
                 RegisterExtensionServices(services);
 

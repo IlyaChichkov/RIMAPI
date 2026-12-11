@@ -6,6 +6,7 @@ This section contains utility endpoints for developers, including cache manageme
 {{ render_controllers([
     'DevToolsController',
     'GameLogController',
+    'WorkshopController',
     'ServerCacheController',
     'DocumentationController',
     'General'

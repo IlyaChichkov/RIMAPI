@@ -16,6 +16,7 @@ var errorRouter = ErrorContractChecks.CreateRouter();
 var accessRouter = AccessControlChecks.CreateRouter();
 var gameLogRouter = GameLogChecks.CreateRouter();
 var documentationRouter = DocumentationChecks.CreateRouter();
+var workshopRouter = WorkshopUploadChecks.CreateRouter();
 transport.Start(context => _ = Handle(context));
 using var client = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{port}"), Timeout = TimeSpan.FromSeconds(10) };
 
@@ -28,6 +29,7 @@ await GameStepChecks.Run();
 ScreenshotContractChecks.Run();
 await GameLogChecks.Run(client);
 await DocumentationChecks.Run(client);
+await WorkshopUploadChecks.Run(client);
 using (var query = JsonDocument.Parse(await client.GetStringAsync("/echo?filter=word+word%2B")))
     Require(query.RootElement.GetProperty("filter").GetString() == "word word+", "Query decodes plus as space and percent-encoded plus literally");
 using (var empty = await client.PostAsync("/echo?filter=empty", null))
@@ -55,6 +57,11 @@ async Task Handle(RimApiContext context)
 {
     try
     {
+        if (context.Request.Url.AbsolutePath.StartsWith("/api/v1/mods/workshop/"))
+        {
+            await workshopRouter.RouteRequest(context);
+            return;
+        }
         if (context.Request.Url.AbsolutePath.StartsWith("/restricted"))
         {
             await accessRouter.RouteRequest(context);

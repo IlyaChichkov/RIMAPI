@@ -81,6 +81,8 @@ namespace RIMAPI
         /// </summary>
         public static void ProcessServerQueues()
         {
+            WorkshopUploadRuntime.Service.Update();
+
             if (!_serverInitialized || _apiServer == null)
                 return;
 
