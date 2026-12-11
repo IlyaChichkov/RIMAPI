@@ -59,6 +59,38 @@ desc: This controller handles the general game functions.
     }
     ```
   method: POST
+/api/v1/game/step:
+  method: POST
+  desc: |-
+    Advances a paused Playing game by exactly `ticks` normal simulation ticks and waits for completion.
+    Required JSON integer: `ticks` from 1 to 60000 (one in-game day). First pause with `POST /api/v1/game/speed?speed=0`.
+    The game stays paused. Work spans frames, so read endpoints and SSE remain available.
+
+    Returns 400 for missing/invalid counts; 409 for a running/unavailable game, blocking dialogs,
+    long events, fast ecology, or an overlapping step. While stepping, speed/save/start/load/menu/quit return 409.
+    If a dialog, external tick/speed change, game replacement or error interrupts the step, it stops.
+    A 120-second timeout returns 504 / `operation_timeout` and stops further ticking.
+    Failures after acceptance include `data` with partial progress. Inspect `ticks_advanced` before retrying;
+    resending a timed-out request can advance time twice. Closing the HTTP connection does not cancel the step.
+    A tick that itself stalls the game thread cannot be interrupted. Tick counts do not guarantee deterministic mod behavior.
+  curl: |-
+    ```bash
+    curl --request POST 'http://localhost:8765/api/v1/game/speed?speed=0'
+    curl --request POST 'http://localhost:8765/api/v1/game/step' \
+      --header 'Content-Type: application/json' --data '{"ticks":60}'
+    ```
+  request: |-
+    ```json
+    {"ticks":60}
+    ```
+  response: |-
+    ```json
+    {
+      "success": true,
+      "data": {"start_tick":120, "end_tick":180, "ticks_advanced":60, "is_paused":true},
+      "errors": [], "warnings": [], "timestamp":"2026-12-11T12:00:00Z"
+    }
+    ```
 /api/v1/game/settings/run-in-background:
   desc: Retrieves the current state of the "Run in Background" setting.
   curl: |-

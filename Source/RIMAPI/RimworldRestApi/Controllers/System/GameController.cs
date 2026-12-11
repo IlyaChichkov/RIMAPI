@@ -202,6 +202,19 @@ namespace RIMAPI.Controllers
             await context.SendJsonResponse(result);
         }
 
+        [Post("/api/v1/game/step")]
+        [EndpointMetadata("Advance a paused game by an exact number of ticks and wait for completion",
+            Notes = "Required JSON: {\"ticks\":60}, integer 1..60000. Requires Playing and explicit pause (speed=0), " +
+                "no blocking dialogs/long events, and fast ecology disabled. Returns start_tick, end_tick, ticks_advanced and is_paused. " +
+                "The game stays paused; work spans frames so reads remain available. Concurrent step/speed/save/start/load/menu/quit requests return 409. " +
+                "On interruption or the 120-second timeout the step stops; the failed response includes partial progress. Do not blindly retry.")]
+        [ResponseExample(typeof(ApiResponse<GameStepResultDto>))]
+        public async Task StepGame(RimApiContext context)
+        {
+            var body = await context.Request.ReadBodyAsync<GameStepRequestDto>();
+            await context.SendJsonResponse(await _gameStateService.StepGame(body));
+        }
+
         [Post("/api/v1/game/save")]
         [EndpointMetadata("Save the current game; with wait_for_write, answer once the file is written")]
         public async Task GameSave(RimApiContext context)

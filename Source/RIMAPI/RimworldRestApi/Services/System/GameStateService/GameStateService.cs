@@ -15,17 +15,18 @@ namespace RIMAPI.Services
         private static readonly TimeSpan SaveWaitTimeout = TimeSpan.FromSeconds(120);
         private static readonly TimeSpan GameCompletionTimeout = TimeSpan.FromSeconds(300);
         private static volatile GameCompletionWaiter _pendingCompletion;
+        private static readonly GameStepService TimeStepper = new GameStepService(new RimWorldGameStepDriver());
 
         private static bool IsWaiting => _pendingCompletion != null && !_pendingCompletion.Task.IsCompleted;
 
         private static GameCompletionWaiter BeginWait(string operation, string fileName = null)
         {
-            if (IsWaiting) return null;
+            if (IsWaiting || TimeStepper.IsStepping) return null;
             return _pendingCompletion = new GameCompletionWaiter(operation, fileName, Current.Game, GameCompletionTimeout);
         }
 
         private static ApiResult TransitionConflict() => ApiResult.Fail(
-            "Another start/load request is waiting for completion. Wait for its result before changing games.",
+            "Another start/load or time-step request is in progress. Wait for its result before changing games.",
             HttpStatusCode.Conflict);
 
         private static ApiResult<GameStateDto> TypedFailure(ApiResult result) =>
@@ -44,6 +45,7 @@ namespace RIMAPI.Services
 
         public static void ProcessPendingCompletion()
         {
+            TimeStepper.ProcessPending();
             var pending = _pendingCompletion;
             if (pending == null) return;
             if (pending.Task.IsCompleted)
@@ -74,8 +76,19 @@ namespace RIMAPI.Services
             }
         }
 
+        public Task<ApiResult<GameStepResultDto>> StepGame(GameStepRequestDto request)
+        {
+            if (IsWaiting)
+                return Task.FromResult(ApiResult<GameStepResultDto>.Fail(
+                    "A start/load request is waiting for completion.", HttpStatusCode.Conflict));
+            return TimeStepper.Step(request);
+        }
+
+        internal static void CancelPendingStep() => TimeStepper.Cancel();
+
         public ApiResult SetGameSpeed(int speed)
         {
+            if (TimeStepper.IsStepping) return TransitionConflict();
             try
             {
                 Find.TickManager.CurTimeSpeed = (TimeSpeed)speed;
@@ -89,12 +102,14 @@ namespace RIMAPI.Services
 
         public ApiResult GoToMainMenu()
         {
+            if (TimeStepper.IsStepping) return TransitionConflict();
             LongEventHandler.ExecuteWhenFinished(() => GenScene.GoToMainMenu());
             return ApiResult.Ok();
         }
 
         public ApiResult QuitGame()
         {
+            if (TimeStepper.IsStepping) return TransitionConflict();
             LongEventHandler.ExecuteWhenFinished(() => Root.Shutdown());
             return ApiResult.Ok();
         }
@@ -178,6 +193,7 @@ namespace RIMAPI.Services
         private static ApiResult ValidateSave(GameSaveRequestDto body, out string saveName)
         {
             saveName = null;
+            if (TimeStepper.IsStepping) return TransitionConflict();
             if (body == null) return ApiResult.ValidationFail("request body is required");
             if (Current.Game == null) return ApiResult.Fail("No active game is currently running.");
             if (GameDataSaveLoader.SavingIsTemporarilyDisabled) return ApiResult.Fail("Saving is temporarily disabled.");
@@ -196,7 +212,7 @@ namespace RIMAPI.Services
 
         public ApiResult GameLoad(GameLoadRequestDto body)
         {
-            if (IsWaiting) return TransitionConflict();
+            if (IsWaiting || TimeStepper.IsStepping) return TransitionConflict();
             try
             {
                 var invalid = ValidateLoad(body);
@@ -263,7 +279,7 @@ namespace RIMAPI.Services
 
         public ApiResult GameDevQuickStart()
         {
-            if (IsWaiting) return TransitionConflict();
+            if (IsWaiting || TimeStepper.IsStepping) return TransitionConflict();
             try
             {
                 QueueStart(Root_Play.SetupForQuickTestPlay, null);
@@ -274,7 +290,7 @@ namespace RIMAPI.Services
 
         public ApiResult GameStart(NewGameStartRequestDto request)
         {
-            if (IsWaiting) return TransitionConflict();
+            if (IsWaiting || TimeStepper.IsStepping) return TransitionConflict();
             try
             {
                 QueueStart(() => GamePlayHelper.InitGameFromConfiguration(request), null);

@@ -8,6 +8,7 @@ namespace RIMAPI.Services
     {
         ApiResult<GameStateDto> GetGameState();
         ApiResult SetGameSpeed(int speed);
+        Task<ApiResult<GameStepResultDto>> StepGame(GameStepRequestDto request);
         ApiResult GameSave(GameSaveRequestDto body);
         Task<ApiResult<GameSaveResultDto>> GameSaveAndWait(GameSaveRequestDto body);
         ApiResult GameLoad(GameLoadRequestDto body);

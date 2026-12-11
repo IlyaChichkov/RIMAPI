@@ -261,3 +261,23 @@ RIMAPI uses a producer-consumer queue to safely bridge the HTTP server thread an
 - Rapid consecutive requests are queued, not dropped
 - Response times depend on game frame rate and queue depth
 - The game must be running (not frozen on a dialog) for requests to be processed
+
+
+## Stepping game time
+
+For an agent's observe/action/advance loop, pause with `POST /api/v1/game/speed?speed=0`,
+issue game commands, then `POST /api/v1/game/step` with `{"ticks":60}`. Await its response
+before reading the next observation. A successful response confirms the exact tick interval
+and that the game remains paused. Counts range from 1 to 60000 and must be JSON integers.
+
+Stepping uses normal simulation ticks across frames, without setting the tick counter or
+unpausing normal playback. Read endpoints remain available. Concurrent steps and
+speed/save/start/load/menu/quit requests return 409 while the operation is active.
+Blocking dialogs, long events, loss of player control and fast ecology prevent stepping.
+External mods or UI actions can interrupt it; this API does not isolate a world from other writers.
+
+Failures after acceptance include partial `data` (`start_tick`, `end_tick`, `ticks_advanced`,
+`is_paused`). A 504 / `operation_timeout` stops further ticks after 120 seconds; inspect
+partial progress before retrying. This differs from start/load timeouts, which only stop waiting.
+Disconnecting the client does not cancel accepted ticks. A blocked game-thread tick cannot
+be preempted; logged errors swallowed by the game are available through `/api/v1/dev/logs`.
