@@ -41,6 +41,9 @@ def package_release(root: Path, assemblies: Path, version: str, output: Path) ->
                     archive.write(path, path.relative_to(root).as_posix())
         for name in ("README.md", "CHANGELOG.md", "LICENSE"):
             archive.write(root / name, name)
+        release_notes = root / f"RELEASE_NOTES_{version}.md"
+        if release_notes.is_file():
+            archive.write(release_notes, release_notes.name)
         for path in sorted(assemblies.iterdir()):
             if path.is_file() and path.suffix.lower() in (".dll", ".pdb"):
                 archive.write(path, f"1.7/Assemblies/{path.name}")
