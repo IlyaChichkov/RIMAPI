@@ -11,7 +11,7 @@
     <GenerateDependencyFile>false</GenerateDependencyFile>
     <!-- Ship Watson and its dependencies next to RIMAPI.dll in every configuration. -->
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
-    <Version>1.12.0</Version>
+    <Version>2.0.0</Version>
   </PropertyGroup>
 
   <!-- Keep the existing configuration name as an alias for release build scripts. -->

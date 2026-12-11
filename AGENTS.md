@@ -13,9 +13,8 @@ describe every request field.
 ## Scope and workflow
 
 - This branch prepares RIMAPI 2.0 for **RimWorld 1.7 / .NET 10 / Harmony 3**.
-  RIMAPI 1.12.0 remains the legacy release for RimWorld 1.5/1.6. Metadata still
-  says 1.12.0 until the release version bump; do not infer missing 2.0 features
-  from that number or bump it during ordinary feature work.
+  RIMAPI 1.12.0 remains the legacy release for RimWorld 1.5/1.6. Release metadata targets 2.0.0;
+  change it only as part of explicit release preparation.
 - Inspect `git status` before editing. Preserve existing work and unrelated
   untracked files. Stage explicit paths rather than everything in the workspace.
 - Follow the owner's current scope. Record decisions requiring owner input in
@@ -140,19 +139,20 @@ the required runtime DLLs and the absence of legacy version directories.
 ## Releases
 
 Only perform release work when requested. Use `scripts/bump_version.py` instead
-of manually editing version strings. It also updates the changelog and runs
-`git add -u`, so inspect staged changes carefully. Follow
+of manually editing version strings. It also updates the changelog and stages
+only its changed metadata/changelog files; inspect the staged diff carefully.
+Use `--no-stage` when staging manually. Dependency/tool pins are independent. Follow
 [release_flow.md](docs/contributors_guide/release_flow.md) and the owner's current
 branch/publishing instructions. Keep a mod-version bump separate from an HTTP
 API version change; compatible routes remain `/api/v1`.
 
 ## Platform and repository map
 
-The upcoming 2.0 targets RimWorld 1.7, .NET 10, Harmony 3 and the Watson HTTP
+RIMAPI 2.0 targets RimWorld 1.7, .NET 10, Harmony 3 and the Watson HTTP
 transport. JSON uses the bundled `Libraries/Newtonsoft.Json.dll` with
 `SnakeCaseContractResolver`; check the actual library before using newer APIs.
-RIMAPI 1.12.0 is the legacy release for RimWorld 1.5/1.6. Current metadata remains
-1.12.0 until release preparation; compatible endpoints remain under `/api/v1`.
+RIMAPI 1.12.0 is the legacy release for RimWorld 1.5/1.6. Release metadata is
+2.0.0; compatible endpoints remain under `/api/v1`.
 
 | Location | Purpose |
 |---|---|

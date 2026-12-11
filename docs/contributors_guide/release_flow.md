@@ -16,26 +16,26 @@ Before bumping the version, finalize the `CHANGELOG.md`.
 
 1. Review the `## [Unreleased]` section.
 2. Ensure all significant changes (Features, Fixes, Breaking Changes) are accurately categorized.
-3. Keep the `[Unreleased]` header in place: the version bump script creates the release section. Add today's date to the generated version header after running it (e.g., `## v2.0.0 - 2026-11-04`).
+3. Keep the `[Unreleased]` header in place: the version bump script creates the release section. Add today's date to the generated version header after running it (e.g., `## v2.0.0 - 2026-12-11`).
 
 ## 2. Format and Validate API Documentation
 Before finalizing the release, ensure all YAML documentation is properly formatted, HTTP methods are synced, and no endpoints are missing or undocumented.
 
-!!! warning "Preserve routes that share a path"
-    The current YAML format contains duplicate route keys for GET and POST on `/api/v1/map/zone/growing`. The formatter can discard one entry and the method fixer can change the retained entry's method. Run both modifying scripts in a disposable copy first and inspect their diff. Preserve both route definitions in the release source; do not apply lossy changes. Run the final validator against the actual release source as well.
+Use distinct YAML keys for methods sharing a path, for example
+`GET /api/v1/map/zone/growing` and `POST /api/v1/map/zone/growing`.
+The strict loader rejects duplicate keys, and validation compares method/path pairs.
 
-Run the following documentation scripts from the root of that copy:
+Run the read-only checks from the repository root:
 
 ```bash
-echo "🧹 Formatting YAML files..."
-python scripts/docs/mkdocs_format_yaml.py
-
-echo "🔧 Auto-fixing HTTP methods..."
-python scripts/docs/mkdocs_fix_yaml_methods.py
-
-echo "🔍 Running final validation check..."
-python scripts/docs/mkdocs_check_api.py
+python3 -m unittest discover -s tests -p test_api_docs.py
+python3 scripts/docs/mkdocs_check_api.py
 ```
+
+If formatting or method corrections are necessary, run
+`scripts/docs/mkdocs_format_yaml.py` and `scripts/docs/mkdocs_fix_yaml_methods.py`
+in a disposable copy first, inspect their diff, then validate the release source.
+Build the documentation with the dependencies in `.github/workflows/deploy.yml`.
 
 ## 3. Run the Version Bump Script
 RimAPI uses a Python script to enforce a "Single Source of Truth" for versioning. You do not need to manually edit XML or C# files.
@@ -51,10 +51,10 @@ What this script does automatically:
 - Updates <modVersion> in About/About.xml
 - Updates <version> in About/Manifest.xml
 - Updates <Version> in Source/RIMAPI/RimApi.csproj
-- Updates the tool version in .config/dotnet-tools.json
 - Updates the documentation metadata in docs/_api_macroses/controllers/_meta.yml
 - Creates a version heading beneath `[Unreleased]` in CHANGELOG.md
-- Stages all modified tracked files in Git (git add -u); inspect the staged diff before committing
+- Stages only the metadata/changelog files it changed; inspect the staged diff before committing. Use `--no-stage` to leave them unstaged
+- Preserves unrelated dependency/tool versions, validates inputs before writing, and does not duplicate an existing release heading
 
 ## 4. Build and Package the Mod
 
@@ -67,18 +67,18 @@ python scripts/package_release.py --version 2.0.0 --output dist
 
 `Debug` and `Release` both write to `1.7/Assemblies/`; `Release-1.7` is retained as a release alias. The old `Release-1.5` and `Release-1.6` configurations are rejected. Harmony 3 and the game assemblies are provided by the game and Harmony mod.
 
-The packaging script checks the tag version against mod metadata and requires all eight runtime DLLs: RIMAPI, Newtonsoft.Json, WatsonWebserver, IpMatcher, RegexMatcher, UrlMatcher, Timestamps and Caching. The ZIP contains only `1.7/Assemblies/`, mod metadata, translations, license and release documentation. It never includes stale `1.5/` or `1.6/` output directories from a developer's machine.
+The packaging script checks the tag version against mod metadata and requires all eight runtime DLLs: RIMAPI, Newtonsoft.Json, WatsonWebserver, IpMatcher, RegexMatcher, UrlMatcher, Timestamps and Caching. The ZIP contains only `1.7/Assemblies/`, mod metadata, translations, license, README/changelog and matching release notes when present. It never includes stale `1.5/` or `1.6/` output directories from a developer's machine.
 
 Keep [RIMAPI 1.12.0](https://github.com/IlyaChichkov/RIMAPI/releases/tag/v1.12.0) available as the last release for RimWorld 1.5 and 1.6. A mod version bump does not change the HTTP API version: compatible endpoints remain under `/api/v1`.
 
 ## 5. Merge and Tag
 
-Once the script finishes, inspect the staged changes, add the changelog date, build for RimWorld 1.7 and commit on `develop`:
+Once the script finishes, inspect the staged changes, add the changelog date, build for RimWorld 1.7 and commit on the release preparation branch:
 
 ```bash
 
 # Commit the version bump
-git commit -m "Release v2.0.0"
+git commit -m "chore: prepare v2.0.0 release"
 ```
 
 Push `develop` after approval and open a `develop` → `master` PR titled `Release v2.0.0`. Squash-merge the PR. Fetch the merged result and, after approval, create the annotated tag **on `origin/master`** and push it:
