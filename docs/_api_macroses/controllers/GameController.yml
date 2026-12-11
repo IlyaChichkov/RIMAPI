@@ -31,6 +31,9 @@ desc: This controller handles the general game functions.
   desc: |-
     Sets the current game time speed.
 
+    Returns 400 for an undefined speed and 409 without a Playing game, during a fade/loss of player control,
+    while a time step is active, or if the game rejects the change. Success confirms the requested speed was applied.
+
     !!! info
         **Speed Values:**
         ```json

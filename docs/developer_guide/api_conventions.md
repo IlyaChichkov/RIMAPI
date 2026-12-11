@@ -281,3 +281,8 @@ Failures after acceptance include partial `data` (`start_tick`, `end_tick`, `tic
 partial progress before retrying. This differs from start/load timeouts, which only stop waiting.
 Disconnecting the client does not cancel accepted ticks. A blocked game-thread tick cannot
 be preempted; logged errors swallowed by the game are available through `/api/v1/dev/logs`.
+
+After start/load completion, a screen fade can briefly prevent player control.
+`/game/speed` then returns 409 without applying the change. Wait for control before
+setting pause; check its result before stepping. A successful speed response confirms
+the requested speed was applied. A forced-pause dialog can still block stepping.
