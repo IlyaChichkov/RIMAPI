@@ -72,15 +72,15 @@ namespace RIMAPI
 
         /// <summary>
         /// If true, cache hit/miss statistics will be logged to the console.
-        /// <para>Default: true</para>
+        /// <para>Default: false</para>
         /// </summary>
         public bool CacheLogStatistics = false;
 
         /// <summary>
         /// The default duration (in seconds) that cached data remains valid before expiry.
-        /// <para>Default: 10 seconds</para>
+        /// <para>Default: 60 seconds</para>
         /// </summary>
-        public int CacheDefaultExpirationSeconds = 10;
+        public int CacheDefaultExpirationSeconds = 60;
 
 
         // --- Properties with Change Triggers ---
@@ -150,8 +150,8 @@ namespace RIMAPI
             Scribe_Values.Look(ref refreshIntervalTicks, "refreshIntervalTicks", 300);
 
             // Caching Settings
-            Scribe_Values.Look(ref EnableCaching, "enableCaching", true);
-            Scribe_Values.Look(ref CacheLogStatistics, "cacheLogStatistics", true);
+            Scribe_Values.Look(ref EnableCaching, "enableCaching", false);
+            Scribe_Values.Look(ref CacheLogStatistics, "cacheLogStatistics", false);
             Scribe_Values.Look(ref CacheDefaultExpirationSeconds, "cacheDefaultExpirationSeconds", 60);
 
             // Post-Load Initialization

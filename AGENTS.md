@@ -19,8 +19,9 @@ describe every request field.
   untracked files. Stage explicit paths rather than everything in the workspace.
 - Follow the owner's current scope. Record decisions requiring owner input in
   an appropriate `QUESTIONS_*.md` file and continue independent work. Existing
-  decisions are in [QUESTIONS_2.0.md](QUESTIONS_2.0.md); the cache-defaults choice
-  in [QUESTIONS_AUDIT_2.0.md](QUESTIONS_AUDIT_2.0.md) remains unresolved.
+  decisions are in [QUESTIONS_2.0.md](QUESTIONS_2.0.md) and
+  [QUESTIONS_AUDIT_2.0.md](QUESTIONS_AUDIT_2.0.md). Cache defaults are agreed:
+  caching disabled, statistics logging disabled, expiration 60 seconds.
 - When committing, use `type: lowercase imperative summary`, for example
   `feat: add game time stepping` or `fix: preserve shared API paths`.
   Keep commits focused and include meaningful validation details in the body.
