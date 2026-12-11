@@ -195,6 +195,10 @@ namespace RIMAPI.Controllers
         }
 
         [Post("/api/v1/game/speed")]
+        [EndpointMetadata("Set game speed; success confirms the requested value was applied",
+            Notes = "Required integer query speed: 0..4. Invalid values return 400. " +
+                "No Playing game, unavailable player control (including screen fades), an active time step or a rejected change returns 409. " +
+                "Speed 0 sets an explicit pause; blocking dialogs can still prevent time stepping.")]
         public async Task SetGameSpeed(RimApiContext context)
         {
             var speed = RequestParser.GetIntParameter(context, "speed");

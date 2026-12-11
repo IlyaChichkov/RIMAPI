@@ -89,9 +89,17 @@ namespace RIMAPI.Services
         public ApiResult SetGameSpeed(int speed)
         {
             if (TimeStepper.IsStepping) return TransitionConflict();
+            if (speed < 0 || speed > 4)
+                return ApiResult.ValidationFail("speed must be a defined time speed (0..4).");
+            if (Current.Game == null || Current.ProgramState != ProgramState.Playing)
+                return ApiResult.Fail("Changing speed requires an active Playing game.", HttpStatusCode.Conflict);
+            if (!Current.Game.PlayerHasControl)
+                return ApiResult.Fail("Wait for the game to hand control to the player before changing speed.", HttpStatusCode.Conflict);
             try
             {
                 Find.TickManager.CurTimeSpeed = (TimeSpeed)speed;
+                if (Find.TickManager.CurTimeSpeed != (TimeSpeed)speed)
+                    return ApiResult.Fail("The game rejected the requested time speed.", HttpStatusCode.Conflict);
                 return ApiResult.Ok();
             }
             catch (Exception ex)

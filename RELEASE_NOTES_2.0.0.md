@@ -29,6 +29,8 @@ Existing HTTP routes remain under `/api/v1`.
 - Screenshot capture handles frame/camera timing and hidden UI; unavailable
   rendering returns 503, and concurrent capture returns 409. Native screenshot
   success confirms scheduling, not completed disk writing.
+- Speed changes report a conflict during screen fades or other loss of player
+  control; success confirms the speed was applied.
 - Response filtering preserves cached data; loading a different game invalidates
   colony caches even at the same tick. Numeric queries and JSON names are
   independent of host locale.
