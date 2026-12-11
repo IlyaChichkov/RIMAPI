@@ -12,7 +12,7 @@ describe every request field.
 
 ## Scope and workflow
 
-- This branch prepares RIMAPI 2.0 for **RimWorld 1.7 / .NET 10 / Harmony 3**.
+- Development targets RIMAPI 2.x for **RimWorld 1.7 / .NET 10 / Harmony 3**.
   RIMAPI 1.12.0 remains the legacy release for RimWorld 1.5/1.6. Release metadata targets 2.0.0;
   change it only as part of explicit release preparation.
 - Inspect `git status` before editing. Preserve existing work and unrelated
@@ -224,6 +224,7 @@ image and documentation export routes can have their own content formats.
 | `GET /api/v1/dev/debug-actions?filter=...` and `POST /api/v1/dev/debug-actions/run?id=...` | Discover stable IDs, then run eligible parameterless, non-generic static void `DebugActionType.Action` methods. Tools/targets are not runnable. Program state and DLC restrictions are checked at invocation; `is_runnable` alone does not guarantee availability now. |
 | `GET /api/v1/dev/logs` | Read bounded, non-destructive game/engine/mod history with optional stacks. Follow `next_after_id` while `has_more`, reuse `session_id`, and inspect `cursor_lost`/`dropped_count`. A process restart changes session (409 / `log_session_changed`); save/load and API restart retain it. Old Player.log contents are not imported. |
 | `/api/v1/camera/screenshot` and `/api/v1/camera/screenshot/native` | Require an available rendered map; unavailable rendering returns 503 / `capture_unavailable`, concurrent captures 409. Native success confirms scheduling, not completed disk writing. |
+| `POST /api/v1/mods/workshop/upload` and `GET /api/v1/mods/workshop/uploads/{operation_id}` | Update an existing local mod using the native uploader; required JSON `package_id` and matching `published_file_id` string. No new items. POST success acknowledges an operation; only `data.status=succeeded` confirms Steam completion. Unknown outcomes block new uploads; do not retry automatically. History survives API restart, not game-process restart; last 100 operations retained. Native baking, dialogs, metadata and generated change notes follow the game's behavior. |
 
 The timeout semantics differ: start/load/save may still complete after a timeout;
 time stepping stops further work and reports progress. Never blindly retry a

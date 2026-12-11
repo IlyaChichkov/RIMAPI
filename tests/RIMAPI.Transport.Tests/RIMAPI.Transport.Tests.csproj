@@ -6,6 +6,10 @@
     <Nullable>disable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Models/Mods/WorkshopUploadDto.cs" Link="WorkshopUploadDto.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Services/System/WorkshopUploadService/IWorkshopUploadService.cs" Link="IWorkshopUploadService.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Services/System/WorkshopUploadService/WorkshopUploadService.cs" Link="WorkshopUploadService.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Controllers/System/WorkshopController.cs" Link="WorkshopController.cs" />
     <PackageReference Include="Watson" Version="7.3.2" />
     <Reference Include="Newtonsoft.Json"><HintPath>../../Libraries/Newtonsoft.Json.dll</HintPath></Reference>
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/HttpContext/RimApiContext.cs" Link="RimApiContext.cs" />

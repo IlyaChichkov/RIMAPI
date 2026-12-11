@@ -1,6 +1,9 @@
 # Changelog
 ## [Unreleased]
 
+### Added
+- **Workshop Mod Updates:** `POST /api/v1/mods/workshop/upload` updates an existing local mod's Workshop item through the native RimWorld uploader, including asset preparation and metadata updates. Requires `package_id` and a matching `published_file_id`; new items are not created. `GET /api/v1/mods/workshop/uploads/{operation_id}` reports preparation, progress, Steam completion/failure and legal-agreement requirements. Operation history survives API restarts; overlapping or unconfirmed uploads block unsafe retries.
+
 ## v2.0.0 - 2026-12-11
 
 ### Breaking
