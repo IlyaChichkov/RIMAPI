@@ -459,6 +459,8 @@ namespace RIMAPI.Core
             {
                 LogApi.Info("Disposing API server...");
 
+                GameStateService.CancelPendingStep();
+
                 _transport?.Dispose();
                 _sseService?.Dispose();
 

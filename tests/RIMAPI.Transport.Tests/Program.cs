@@ -24,6 +24,7 @@ await CheckEcho("space + plus % &", "{\"chunked\":true}", true);
 await ErrorContractChecks.Run(client);
 await AccessControlChecks.Run(client);
 await GameCompletionChecks.Run();
+await GameStepChecks.Run();
 ScreenshotContractChecks.Run();
 await GameLogChecks.Run(client);
 await DocumentationChecks.Run(client);

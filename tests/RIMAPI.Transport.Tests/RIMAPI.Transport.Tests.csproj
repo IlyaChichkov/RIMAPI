@@ -19,6 +19,8 @@
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Services/System/GameLogService/GameLogService.cs" Link="GameLogService.cs" />
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Controllers/System/GameLogController.cs" Link="GameLogController.cs" />
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/Routing/EndpointDescriptionAttribute.cs" Link="EndpointDescriptionAttribute.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Services/System/GameStateService/GameStepService.cs" Link="GameStepService.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Models/Game/GameStepDto.cs" Link="GameStepDto.cs" />
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Models/Game/GameStateDto.cs" Link="GameStateDto.cs" />
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Models/Camera/CameraDto.cs" Link="CameraDto.cs" />
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/HttpContext/RequestParser.cs" Link="RequestParser.cs" />
