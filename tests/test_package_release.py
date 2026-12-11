@@ -19,6 +19,7 @@ class ReleasePackagingTests(unittest.TestCase):
             "Source/RIMAPI/RimApi.csproj": "<Project><PropertyGroup><Version>2.0.0</Version></PropertyGroup></Project>",
             "Languages/English/Keyed/Settings.xml": "<LanguageData />",
             "README.md": "Readme", "CHANGELOG.md": "Changelog", "LICENSE": "License",
+            "RELEASE_NOTES_2.0.0.md": "Current release notes",
             "1.5/Assemblies/obsolete.dll": "legacy", "1.6/Assemblies/obsolete.dll": "legacy",
         }
         for name, contents in metadata.items():
@@ -34,9 +35,10 @@ class ReleasePackagingTests(unittest.TestCase):
     def test_complete_release_contains_only_current_runtime_and_mod_files(self):
         with ZipFile(self.package()) as archive:
             names = archive.namelist()
-            self.assertEqual({p.split("/")[0] for p in names}, {"About", "Languages", "1.7", "README.md", "CHANGELOG.md", "LICENSE"})
+            self.assertEqual({p.split("/")[0] for p in names}, {"About", "Languages", "1.7", "README.md", "CHANGELOG.md", "LICENSE", "RELEASE_NOTES_2.0.0.md"})
             self.assertEqual({Path(p).name for p in names if p.endswith(".dll")}, REQUIRED_ASSEMBLIES)
             self.assertEqual(archive.read("1.7/Assemblies/RIMAPI.dll"), b"test assembly")
+            self.assertEqual(archive.read("RELEASE_NOTES_2.0.0.md"), b"Current release notes")
 
     def test_missing_dependency_rejects_archive(self):
         (self.assemblies / "WatsonWebserver.dll").unlink()
