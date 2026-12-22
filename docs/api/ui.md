@@ -5,7 +5,8 @@ This section provides endpoints for manipulating the in-game camera, opening gam
 {% from 'api/_api_template.md' import render_controllers with context %}
 {{ render_controllers([
     'CameraController',
-    'WindowController',
+    'UIController',
+    'LetterController',
     'OverlayController',
     'ImagesController'
 ]) }}

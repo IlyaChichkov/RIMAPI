@@ -14,6 +14,7 @@ using var transport = new WatsonTransport("127.0.0.1", port);
 var releaseSse = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 var errorRouter = ErrorContractChecks.CreateRouter();
 var accessRouter = AccessControlChecks.CreateRouter();
+var letterRouter = LetterChecks.CreateRouter();
 var gameLogRouter = GameLogChecks.CreateRouter();
 var documentationRouter = DocumentationChecks.CreateRouter();
 transport.Start(context => _ = Handle(context));
@@ -23,6 +24,7 @@ await CheckEcho("Live: normal + кириллица", "{\"file_name\":\"Baseline\
 await CheckEcho("space + plus % &", "{\"chunked\":true}", true);
 await ErrorContractChecks.Run(client);
 await AccessControlChecks.Run(client);
+await LetterChecks.Run(client);
 await GameCompletionChecks.Run();
 await GameStepChecks.Run();
 ScreenshotContractChecks.Run();
@@ -63,6 +65,11 @@ async Task Handle(RimApiContext context)
         if (context.Request.Url.AbsolutePath.StartsWith("/contract"))
         {
             await errorRouter.RouteRequest(context);
+            return;
+        }
+        if (context.Request.Url.AbsolutePath.StartsWith("/api/v1/ui/letter"))
+        {
+            await letterRouter.RouteRequest(context);
             return;
         }
         if (context.Request.Url.AbsolutePath.StartsWith("/api/v1/dev/logs"))
