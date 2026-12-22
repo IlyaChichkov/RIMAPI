@@ -138,46 +138,54 @@ desc: |-
   method: POST
 /api/v1/builder/blueprint:
   desc: |-
-    Places blueprints for a copied area, allowing colonists to construct
-    the buildings.
+    Place floor and building blueprints on the map identified by `map_id`. The `position`
+    sets the origin for offsets `rel_x` and `rel_z`. Supply `stuff_def_name` when the
+    building needs a material. Use an integer `rotation` from 0 to 3.
+
+    The game checks and places floors first, then buildings. Colonists still need
+    to build them. Check `warnings` on a 200 response for skipped entries.
+    This endpoint ignores `clear_obstacles` and leaves obstacles in place.
+
+    Malformed requests and empty plans return 400 before placement. An unknown map
+    returns 404. If the game is unavailable or all placements fail, the response is 409.
   curl: |-
-    **Example:**
+    **Example**
     ```bash
     curl --request POST \
-    --url http://localhost:8765/api/v1/builder/blueprint \
-    --header 'content-type: application/json' \
-    --data '{
-        "at": { "x": 150, "z": 150 }
-    }'
-    ```
-  request: |-
-    **Request:**
-    ```json
-    {
+      --url http://localhost:8765/api/v1/builder/blueprint \
+      --header 'content-type: application/json' \
+      --data '{
         "map_id": 0,
         "position": {"x": 80, "y": 0, "z": 80},
-        "blueprint": {
-            "width":7,
-            "height":7,
-            "floors": [
-                {"def_name":"Concrete","rel_x":1,"rel_z":1},
-                {"def_name":"Concrete","rel_x":3,"rel_z":2}],
-            "buildings": [
-                {"def_name":"Wall","stuff_def_name":"WoodLog","rel_x":0,"rel_z":0,"rotation":0},
-                {"def_name":"Wall","stuff_def_name":"WoodLog","rel_x":3,"rel_z":0,"rotation":0},
-                {"def_name":"Wall","stuff_def_name":"WoodLog","rel_x":0,"rel_z":1,"rotation":0},
-            ]
-        },
+        "blueprint": {"floors": [{"def_name": "Concrete", "rel_x": 1, "rel_z": 1}]}
+      }'
+    ```
+  request: |-
+    **Request**
+    ```json
+    {
+      "map_id": 0,
+      "position": {"x": 80, "y": 0, "z": 80},
+      "blueprint": {
+        "width": 3,
+        "height": 2,
+        "floors": [
+          {"def_name": "Concrete", "rel_x": 1, "rel_z": 1}
+        ],
+        "buildings": [
+          {"def_name": "Wall", "stuff_def_name": "WoodLog", "rel_x": 0, "rel_z": 0, "rotation": 0}
+        ]
+      }
     }
     ```
   response: |-
-    **Response:**
+    **Response**
     ```json
     {
-        "success":true,
-        "errors":[],
-        "warnings":[],
-        "timestamp":"2025-12-31T12:18:40.2019606Z"
+      "success": true,
+      "errors": [],
+      "warnings": [],
+      "timestamp": "2026-12-15T10:00:00Z"
     }
     ```
   method: POST

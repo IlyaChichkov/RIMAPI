@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net;
 using RIMAPI.Core;
 using RIMAPI.Helpers;
 using RIMAPI.Models;
@@ -173,69 +174,72 @@ namespace RIMAPI.Services
 
         public ApiResult PlaceBlueprints(PasteAreaRequestDto request)
         {
-            try
+            var invalid = BlueprintPlacement.Validate(request);
+            if (invalid != null) return invalid;
+            if (Current.ProgramState != ProgramState.Playing || Current.Game == null || LongEventHandler.AnyEventNowOrWaiting)
+                return ApiResult.Fail("A playing game is required.", HttpStatusCode.Conflict);
+
+            var map = MapHelper.GetMapByID(request.MapId);
+            if (map == null) return ApiResult.NotFound($"Map {request.MapId} not found.");
+
+            var plan = request.Blueprint;
+            var skipped = new List<string>();
+            // Validate each cell against the current map, including earlier blueprints in this request.
+            foreach (var floor in plan.Floors)
             {
-                if (request.Blueprint == null) return ApiResult.Fail("Blueprint is null");
-
-                var map = MapHelper.GetMapByID(request.MapId);
-                if (map == null) return ApiResult.NotFound($"Map {request.MapId} not found.");
-
-                int anchorX = request.Position.X;
-                int anchorZ = request.Position.Z;
-                int count = 0;
-
-                // 1. Place Floor Blueprints
-                foreach (var floorDto in request.Blueprint.Floors)
-                {
-                    IntVec3 pos = new IntVec3(anchorX + floorDto.RelX, 0, anchorZ + floorDto.RelZ);
-                    if (pos.InBounds(map))
-                    {
-                        TerrainDef terrainDef = DefDatabase<TerrainDef>.GetNamedSilentFail(floorDto.DefName);
-                        if (terrainDef != null)
-                        {
-                            // PlaceBlueprintForBuild works for TerrainDefs too
-                            GenConstruct.PlaceBlueprintForBuild(terrainDef, pos, map, Rot4.North, Faction.OfPlayer, null);
-                            count++;
-                        }
-                    }
-                }
-
-                // 2. Place Building Blueprints
-                foreach (var buildDto in request.Blueprint.Buildings)
-                {
-                    IntVec3 pos = new IntVec3(anchorX + buildDto.RelX, 0, anchorZ + buildDto.RelZ);
-
-                    if (!pos.InBounds(map)) continue;
-
-                    // Resolve Definitions
-                    ThingDef thingDef = DefDatabase<ThingDef>.GetNamedSilentFail(buildDto.DefName);
-                    if (thingDef == null) continue;
-
-                    ThingDef stuffDef = null;
-                    if (!string.IsNullOrEmpty(buildDto.StuffDefName))
-                    {
-                        stuffDef = DefDatabase<ThingDef>.GetNamedSilentFail(buildDto.StuffDefName);
-                    }
-
-                    // Create Blueprint
-                    // Note: GenConstruct handles checking if it can be placed, checking affordance, etc.
-                    GenConstruct.PlaceBlueprintForBuild(
-                        thingDef,
-                        pos,
-                        map,
-                        new Rot4(buildDto.Rotation),
-                        Faction.OfPlayer,
-                        stuffDef
-                    );
-                    count++;
-                }
-
-                return ApiResult.Ok();
+                var terrain = DefDatabase<TerrainDef>.GetNamedSilentFail(floor.DefName);
+                Place(floor.DefName, terrain, floor.RelX, floor.RelZ, Rot4.North, null);
             }
-            catch (Exception ex)
+            foreach (var building in plan.Buildings)
             {
-                LogApi.Error($"Blueprint Error: {ex}");
-                return ApiResult.Fail(ex.Message);
+                var def = DefDatabase<ThingDef>.GetNamedSilentFail(building.DefName);
+                Place(building.DefName, def, building.RelX, building.RelZ, new Rot4(building.Rotation), building.StuffDefName);
+            }
+            return BlueprintPlacement.Complete(plan.Floors.Count + plan.Buildings.Count, skipped);
+
+            void Place(string name, BuildableDef def, int relX, int relZ, Rot4 rotation, string stuffName)
+            {
+                long x = (long)request.Position.X + relX;
+                long z = (long)request.Position.Z + relZ;
+                if (x < 0 || z < 0 || x >= map.Size.x || z >= map.Size.z)
+                {
+                    skipped.Add($"{name} at ({x}, {z}) is outside the map.");
+                    return;
+                }
+                if (def == null || !def.BuildableByPlayer || def.blueprintDef == null || !def.IsResearchFinished ||
+                    def is ThingDef thing && thing.category != ThingCategory.Building)
+                {
+                    skipped.Add($"{name} at ({x}, {z}) is unavailable for construction.");
+                    return;
+                }
+
+                ThingDef stuff = null;
+                if (!string.IsNullOrEmpty(stuffName))
+                    stuff = DefDatabase<ThingDef>.GetNamedSilentFail(stuffName);
+                bool validMaterial = def.MadeFromStuff
+                    ? stuff != null && GenStuff.AllowedStuffsFor(def).Contains(stuff)
+                    : string.IsNullOrEmpty(stuffName);
+                if (!validMaterial)
+                {
+                    skipped.Add($"Invalid construction material for {name} at ({x}, {z}).");
+                    return;
+                }
+
+                var pos = new IntVec3((int)x, 0, (int)z);
+                var report = GenConstruct.CanPlaceBlueprintAt(def, pos, rotation, map, stuffDef: stuff);
+                if (!report.Accepted)
+                {
+                    skipped.Add($"{name} at ({x}, {z}) could not be placed. {report.Reason}".TrimEnd());
+                    return;
+                }
+                // The game permits replacing some building blueprints, even with an identical plan.
+                if (pos.GetThingList(map).Any(t => (t is Blueprint || t is Frame) && t.def.entityDefToBuild == def))
+                {
+                    skipped.Add($"Construction of {name} at ({x}, {z}) is already planned.");
+                    return;
+                }
+                if (GenConstruct.PlaceBlueprintForBuild(def, pos, map, rotation, Faction.OfPlayer, stuff) == null)
+                    skipped.Add($"No blueprint created for {name} at ({x}, {z}).");
             }
         }
 

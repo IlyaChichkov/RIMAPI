@@ -1,6 +1,9 @@
 # Changelog
 ## [Unreleased]
 
+### Fixed
+- `POST /api/v1/builder/blueprint` validates requests and checks placement rules. Skipped entries produce warnings, and an entirely blocked layout returns 409.
+
 ## v2.0.0 - 2026-12-11
 
 ### Breaking

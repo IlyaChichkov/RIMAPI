@@ -26,6 +26,7 @@ await AccessControlChecks.Run(client);
 await GameCompletionChecks.Run();
 await GameStepChecks.Run();
 ScreenshotContractChecks.Run();
+BlueprintPlacementChecks.Run();
 await GameLogChecks.Run(client);
 await DocumentationChecks.Run(client);
 using (var query = JsonDocument.Parse(await client.GetStringAsync("/echo?filter=word+word%2B")))
