@@ -96,3 +96,46 @@ desc: Inspect the player's Odyssey gravship on a local map.
       "timestamp": "2026-12-15T10:01:00Z"
     }
     ```
+/api/v1/map/gravship/route:
+  desc: |-
+    Supply the ship's integer `map_id` and an integer `tile_id` for an empty surface tile.
+    The ship can be in orbit or cooling down. Previewing a route leaves the destination
+    selection, fuel and simulation speed unchanged.
+
+    Compare `distance` with `max_distance` and `fuel_cost` with `fuel_available`.
+    An unaffordable or out-of-range route still returns 200. Check both `is_in_range`
+    and `has_enough_fuel`. Check console readiness separately with `GET /api/v1/map/gravship`.
+
+    Missing or malformed parameters return 400. An unknown map, ship or surface tile
+    returns 404. Inactive Odyssey, game transitions, an occupied or unsuitable tile
+    and the absence of a flight path return 409.
+  method: GET
+  tags:
+  - Map
+  - Odyssey
+  curl: |-
+    **Example**
+    ```bash
+    curl 'http://localhost:8765/api/v1/map/gravship/route?map_id=7&tile_id=42'
+    ```
+  request: ''
+  response: |-
+    **Response**
+    ```json
+    {
+      "success": true,
+      "data": {
+        "map_id": 7,
+        "tile_id": 42,
+        "distance": 20,
+        "max_distance": 20,
+        "fuel_cost": 200,
+        "fuel_available": 400,
+        "is_in_range": true,
+        "has_enough_fuel": true
+      },
+      "errors": [],
+      "warnings": [],
+      "timestamp": "2026-12-15T10:02:00Z"
+    }
+    ```

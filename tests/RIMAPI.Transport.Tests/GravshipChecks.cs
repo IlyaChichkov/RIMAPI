@@ -15,6 +15,7 @@ internal static class GravshipChecks
         var router = new Router();
         router.AddRoute("GET", Path, controller.GetGravshipStatus);
         router.AddRoute("POST", Path + "/pilot", controller.OrderPilot);
+        router.AddRoute("GET", Path + "/route", controller.GetGravshipRoute);
         return router;
     }
 
@@ -65,6 +66,35 @@ internal static class GravshipChecks
             if (code != null) Require(root.GetProperty("error_code").GetString() == code, "pilot order error code");
         }
         Console.WriteLine("PASS gravship pilot order parameters, conflicts and acceptance");
+
+        foreach (var (query, status, code) in new[]
+        {
+            ("?tile_id=42", 400, "validation_error"),
+            ("?map_id=7", 400, "validation_error"),
+            ("?map_id=7&tile_id=2.5", 400, "validation_error"),
+            ("?map_id=7&tile_id=2147483648", 400, "validation_error"),
+            ("?map_id=7&tile_id=-1", 404, "not_found"),
+            ("?map_id=0&tile_id=42", 404, "not_found"),
+            ("?map_id=7&tile_id=9", 409, "conflict"),
+        })
+        {
+            using var failure = await client.GetAsync(Path + "/route" + query);
+            using var body = JsonDocument.Parse(await failure.Content.ReadAsStringAsync());
+            Require((int)failure.StatusCode == status && body.RootElement.GetProperty("error_code").GetString() == code,
+                $"gravship route {query} should return {status}/{code}");
+        }
+
+        using var preview = await client.GetAsync(Path + "/route?map_id=7&tile_id=42");
+        preview.EnsureSuccessStatusCode();
+        using var routeJson = JsonDocument.Parse(await preview.Content.ReadAsStringAsync());
+        var route = routeJson.RootElement.GetProperty("data");
+        Require(route.GetProperty("map_id").GetInt32() == 7 && route.GetProperty("tile_id").GetInt32() == 42,
+            "map and destination passed to service");
+        Require(route.GetProperty("fuel_cost").GetSingle() == 225.5f &&
+            route.GetProperty("fuel_available").GetSingle() == 400, "route fuel estimate");
+        Require(!route.GetProperty("is_in_range").GetBoolean() &&
+            route.GetProperty("has_enough_fuel").GetBoolean(), "range and fuel are independent");
+        Console.WriteLine("PASS gravship route query, fuel, range and error contracts");
     }
 
     private static void Require(bool condition, string message)
@@ -74,6 +104,23 @@ internal static class GravshipChecks
 
     private sealed class FixtureService : IGravshipService
     {
+        public ApiResult<GravshipRouteDto> GetRoute(int mapId, int tileId)
+        {
+            if (mapId != 7 || tileId < 0) return ApiResult<GravshipRouteDto>.NotFound("Missing map or tile.");
+            if (tileId == 9) return ApiResult<GravshipRouteDto>.Fail("Occupied.", HttpStatusCode.Conflict);
+            return ApiResult<GravshipRouteDto>.Ok(new GravshipRouteDto
+            {
+                MapId = mapId,
+                TileId = tileId,
+                Distance = 23,
+                MaxDistance = 20,
+                FuelCost = 225.5f,
+                FuelAvailable = 400,
+                IsInRange = false,
+                HasEnoughFuel = true
+            });
+        }
+
         public ApiResult OrderPilot(int mapId, int pawnId)
         {
             if (mapId != 7 || (pawnId != 10 && pawnId != 11)) return ApiResult.NotFound("Missing map or pawn.");

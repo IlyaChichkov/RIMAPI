@@ -1,10 +1,12 @@
 using System;
 using System.Linq;
 using System.Net;
+using System.Text;
 using RIMAPI.Core;
 using RIMAPI.Helpers;
 using RIMAPI.Models;
 using RimWorld;
+using RimWorld.Planet;
 using Verse;
 using Verse.AI;
 
@@ -58,6 +60,44 @@ namespace RIMAPI.Services
             return pawn.jobs.TryTakeOrderedJob(job)
                 ? ApiResult.Ok()
                 : ApiResult.Fail("The game rejected the pilot job.", HttpStatusCode.Conflict);
+        }
+
+        public ApiResult<GravshipRouteDto> GetRoute(int mapId, int tileId)
+        {
+            var invalid = FindShip(mapId, out var engine);
+            if (invalid != null)
+                return ApiResult<GravshipRouteDto>.Fail(invalid.Errors[0], invalid.StatusCode, invalid.ErrorCode);
+
+            var surface = Find.WorldGrid.Surface;
+            if (tileId < 0 || tileId >= surface.TilesCount)
+                return ApiResult<GravshipRouteDto>.NotFound($"Surface tile not found: {tileId}");
+
+            var origin = engine.Map.Tile;
+            var destination = new PlanetTile(tileId, surface);
+            if (destination == origin || Find.WorldObjects.AnyMapParentAt(destination))
+                return ApiResult<GravshipRouteDto>.Fail("Choose an empty surface tile.", HttpStatusCode.Conflict);
+            var reason = new StringBuilder();
+            if (!TileFinder.IsValidTileForNewSettlement(destination, reason, true))
+                return ApiResult<GravshipRouteDto>.Fail(reason.ToString(), HttpStatusCode.Conflict);
+
+            // FuelPerTile already accounts for the engine's fuel savings. Layer changes can add a fixed cost.
+            if (!GravshipUtility.TryGetPathFuelCost(origin, destination, out float cost, out int distance,
+                engine.FuelPerTile, 1f))
+                return ApiResult<GravshipRouteDto>.Fail("No gravship path to this tile.", HttpStatusCode.Conflict);
+
+            int maxDistance = (int)Math.Floor(engine.MaxLaunchDistance / surface.Def.rangeDistanceFactor);
+            float fuel = engine.TotalFuel;
+            return ApiResult<GravshipRouteDto>.Ok(new GravshipRouteDto
+            {
+                MapId = mapId,
+                TileId = tileId,
+                Distance = distance,
+                MaxDistance = maxDistance,
+                FuelCost = cost,
+                FuelAvailable = fuel,
+                IsInRange = distance <= maxDistance,
+                HasEnoughFuel = cost <= fuel
+            });
         }
 
         public ApiResult<GravshipStatusDto> GetStatus(int mapId)

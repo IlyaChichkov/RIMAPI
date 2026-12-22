@@ -7,5 +7,6 @@ namespace RIMAPI.Services
     {
         ApiResult<GravshipStatusDto> GetStatus(int mapId);
         ApiResult OrderPilot(int mapId, int pawnId);
+        ApiResult<GravshipRouteDto> GetRoute(int mapId, int tileId);
     }
 }

@@ -41,5 +41,19 @@ namespace RIMAPI.Controllers
             var result = _gravshipService.OrderPilot(mapId, pawnId);
             await context.SendJsonResponse(result);
         }
+
+        [Get("/api/v1/map/gravship/route")]
+        [EndpointMetadata("Preview a gravship route to an empty surface tile.",
+            Notes = "Requires integer map_id and tile_id. The origin can be in orbit. " +
+                "Checks fuel and range even during cooldown. Does not select a destination, spend fuel or launch. " +
+                "400 for invalid parameters, 404 for an unknown map, ship or tile, 409 for unavailable game state or unsuitable destination.")]
+        [ResponseExample(typeof(GravshipRouteDto))]
+        public async Task GetGravshipRoute(RimApiContext context)
+        {
+            var mapId = RequestParser.GetMapId(context);
+            var tileId = RequestParser.GetIntParameter(context, "tile_id");
+            var result = _gravshipService.GetRoute(mapId, tileId);
+            await context.SendJsonResponse(result);
+        }
     }
 }
