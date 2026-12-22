@@ -1,0 +1,15 @@
+info:
+  name: Gravship Route
+  type: http
+  seq: 31
+
+http:
+  method: GET
+  url: "{{baseURL}}/api/v1/map/gravship/route?map_id=0&tile_id=42"
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

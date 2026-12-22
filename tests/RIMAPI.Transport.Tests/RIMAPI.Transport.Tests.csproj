@@ -18,6 +18,10 @@
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Services/System/GameLogService/IGameLogService.cs" Link="IGameLogService.cs" />
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Services/System/GameLogService/GameLogService.cs" Link="GameLogService.cs" />
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Controllers/System/GameLogController.cs" Link="GameLogController.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Controllers/World/GravshipController.cs" Link="GravshipController.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Services/World/GravshipService/IGravshipService.cs" Link="IGravshipService.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Models/Map/GravshipStatusDto.cs" Link="GravshipStatusDto.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Models/Map/GravshipRouteDto.cs" Link="GravshipRouteDto.cs" />
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/Routing/EndpointDescriptionAttribute.cs" Link="EndpointDescriptionAttribute.cs" />
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Services/System/GameStateService/GameStepService.cs" Link="GameStepService.cs" />
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Models/Game/GameStepDto.cs" Link="GameStepDto.cs" />

@@ -15,6 +15,7 @@ var releaseSse = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAs
 var errorRouter = ErrorContractChecks.CreateRouter();
 var accessRouter = AccessControlChecks.CreateRouter();
 var gameLogRouter = GameLogChecks.CreateRouter();
+var gravshipRouter = GravshipChecks.CreateRouter();
 var documentationRouter = DocumentationChecks.CreateRouter();
 transport.Start(context => _ = Handle(context));
 using var client = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{port}"), Timeout = TimeSpan.FromSeconds(10) };
@@ -27,6 +28,7 @@ await GameCompletionChecks.Run();
 await GameStepChecks.Run();
 ScreenshotContractChecks.Run();
 await GameLogChecks.Run(client);
+await GravshipChecks.Run(client);
 await DocumentationChecks.Run(client);
 using (var query = JsonDocument.Parse(await client.GetStringAsync("/echo?filter=word+word%2B")))
     Require(query.RootElement.GetProperty("filter").GetString() == "word word+", "Query decodes plus as space and percent-encoded plus literally");
@@ -68,6 +70,11 @@ async Task Handle(RimApiContext context)
         if (context.Request.Url.AbsolutePath.StartsWith("/api/v1/dev/logs"))
         {
             await gameLogRouter.RouteRequest(context);
+            return;
+        }
+        if (context.Request.Url.AbsolutePath.StartsWith("/api/v1/map/gravship"))
+        {
+            await gravshipRouter.RouteRequest(context);
             return;
         }
         if (context.Request.Url.AbsolutePath.StartsWith("/api/v1/docs"))

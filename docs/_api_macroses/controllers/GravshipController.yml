@@ -1,0 +1,141 @@
+title: '### :material-rocket-launch: Gravship'
+desc: Inspect the player's Odyssey gravship on a local map.
+/api/v1/map/gravship:
+  desc: |-
+    Pass an integer `map_id` from `GET /api/v1/maps`. The response describes the player's
+    placed grav engine on that map at the current game tick. Orbital maps are supported.
+
+    * `fuel` and `fuel_capacity` measure the tanks. Spare chemfuel on shelves counts as cargo.
+    * `max_launch_distance` is the engine's base range. Fuel and the destination layer affect actual reach.
+    * `cooldown_ticks_remaining` counts game ticks. `can_use_pilot_console` checks whether
+      any linked pilot console is usable. A destination can still be out of range.
+    * `colonists` lists spawned free colonists on the map. `is_onboard` reports whether
+      each pawn is standing on valid substructure connected to the engine.
+    * `cargo` totals visible item stacks on that substructure by `def_name`, including
+      shelf contents. It excludes inventories, carried items and items inside containers.
+
+    This read leaves the simulation unchanged. A missing or malformed `map_id` returns
+    HTTP 400. An unknown map or a map with no placed player ship returns 404.
+    Inactive Odyssey, no playing game, loading and flight cutscenes return 409.
+  method: GET
+  tags:
+  - Map
+  - Odyssey
+  curl: |-
+    **Example**
+    ```bash
+    curl 'http://localhost:8765/api/v1/map/gravship?map_id=7'
+    ```
+  request: ''
+  response: |-
+    **Response**
+    ```json
+    {
+      "success": true,
+      "data": {
+        "map_id": 7,
+        "game_tick": 15000,
+        "engine_id": 183,
+        "fuel": 400,
+        "fuel_capacity": 500,
+        "max_launch_distance": 20,
+        "cooldown_ticks_remaining": 200,
+        "has_pilot_console": true,
+        "can_use_pilot_console": false,
+        "colonists": [
+          {
+            "pawn_id": 10,
+            "is_onboard": false
+          },
+          {
+            "pawn_id": 11,
+            "is_onboard": true
+          }
+        ],
+        "cargo": [
+          {
+            "def_name": "Steel",
+            "count": 75
+          }
+        ]
+      },
+      "errors": [],
+      "warnings": [],
+      "timestamp": "2026-12-15T10:00:00Z"
+    }
+    ```
+/api/v1/map/gravship/pilot:
+  desc: |-
+    Order a spawned free colonist to use a linked pilot console on the selected map.
+    Supply integer query parameters `map_id` and `pawn_id` from `GET /api/v1/map/gravship`.
+
+    Success means the game accepted the job. The current time speed stays unchanged.
+    Let the game run until the pilot reaches the console and opens the launch dialog.
+    The player still chooses the crew and destination. Avoid repeating the order while the pilot walks.
+
+    Missing or malformed parameters return 400. An unknown map, missing ship or missing
+    colonist returns 404. A blocked order returns 409, including when Odyssey is inactive,
+    another pilot is at work, the engine is cooling down or a dialog blocks control.
+  method: POST
+  tags:
+  - Map
+  - Odyssey
+  curl: |-
+    **Example**
+    ```bash
+    curl -X POST 'http://localhost:8765/api/v1/map/gravship/pilot?map_id=7&pawn_id=10'
+    ```
+  request: ''
+  response: |-
+    **Response**
+    ```json
+    {
+      "success": true,
+      "errors": [],
+      "warnings": [],
+      "timestamp": "2026-12-15T10:01:00Z"
+    }
+    ```
+/api/v1/map/gravship/route:
+  desc: |-
+    Supply the ship's integer `map_id` and an integer `tile_id` for an empty surface tile.
+    The ship can be in orbit or cooling down. Previewing a route leaves the destination
+    selection, fuel and simulation speed unchanged.
+
+    Compare `distance` with `max_distance` and `fuel_cost` with `fuel_available`.
+    An unaffordable or out-of-range route still returns 200. Check both `is_in_range`
+    and `has_enough_fuel`. Check console readiness separately with `GET /api/v1/map/gravship`.
+
+    Missing or malformed parameters return 400. An unknown map, ship or surface tile
+    returns 404. Inactive Odyssey, game transitions, an occupied or unsuitable tile
+    and the absence of a flight path return 409.
+  method: GET
+  tags:
+  - Map
+  - Odyssey
+  curl: |-
+    **Example**
+    ```bash
+    curl 'http://localhost:8765/api/v1/map/gravship/route?map_id=7&tile_id=42'
+    ```
+  request: ''
+  response: |-
+    **Response**
+    ```json
+    {
+      "success": true,
+      "data": {
+        "map_id": 7,
+        "tile_id": 42,
+        "distance": 20,
+        "max_distance": 20,
+        "fuel_cost": 200,
+        "fuel_available": 400,
+        "is_in_range": true,
+        "has_enough_fuel": true
+      },
+      "errors": [],
+      "warnings": [],
+      "timestamp": "2026-12-15T10:02:00Z"
+    }
+    ```

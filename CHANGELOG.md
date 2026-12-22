@@ -1,6 +1,11 @@
 # Changelog
 ## [Unreleased]
 
+### Added
+- `GET /api/v1/map/gravship?map_id=…` reports an Odyssey ship's fuel, cooldown, pilot console, onboard colonists and cargo.
+- `POST /api/v1/map/gravship/pilot` orders a colonist to use the pilot console. The crew and destination remain player choices.
+- `GET /api/v1/map/gravship/route` previews distance, fuel cost and range to an empty surface tile.
+
 ## v2.0.0 - 2026-12-11
 
 ### Breaking
