@@ -137,45 +137,55 @@ desc: |-
   method: POST
 /api/v1/builder/blueprint:
   desc: |-
-    Вставляет постройку в виде чертежа, создавая задание для поселенцев.
+    Размещает чертежи полов и построек на карте с указанным `map_id`. Поле `position`
+    задаёт начало координат для смещений `rel_x` и `rel_z`. Для построек из материала
+    укажите `stuff_def_name`. Поворот `rotation` принимает целые значения от 0 до 3.
+
+    Сначала игра проверяет и размещает полы, затем постройки. Строят их поселенцы.
+    Проверяйте `warnings` при ответе 200. В них перечислены пропущенные элементы.
+    Препятствия остаются на месте. Поле `clear_obstacles` здесь не используется.
+
+    Ошибки структуры запроса и пустой план дают 400 до начала размещения.
+    Неизвестная карта даёт 404. Если игра недоступна или невозможно разместить
+    ни одного чертежа, сервер возвращает 409.
   curl: |-
-    **Example:**
+    **Пример**
     ```bash
     curl --request POST \
-    --url http://localhost:8765/api/v1/builder/blueprint \
-    --header 'content-type: application/json' \
-    --data '{
-        "at": { "x": 150, "z": 150 }
-    }'
-    ```
-  request: |-
-    **Request:**
-    ```json
-    {
+      --url http://localhost:8765/api/v1/builder/blueprint \
+      --header 'content-type: application/json' \
+      --data '{
         "map_id": 0,
         "position": {"x": 80, "y": 0, "z": 80},
-        "blueprint": {
-            "width":7,
-            "height":7,
-            "floors": [
-                {"def_name":"Concrete","rel_x":1,"rel_z":1},
-                {"def_name":"Concrete","rel_x":3,"rel_z":2}],
-            "buildings": [
-                {"def_name":"Wall","stuff_def_name":"WoodLog","rel_x":0,"rel_z":0,"rotation":0},
-                {"def_name":"Wall","stuff_def_name":"WoodLog","rel_x":3,"rel_z":0,"rotation":0},
-                {"def_name":"Wall","stuff_def_name":"WoodLog","rel_x":0,"rel_z":1,"rotation":0},
-            ]
-        },
+        "blueprint": {"floors": [{"def_name": "Concrete", "rel_x": 1, "rel_z": 1}]}
+      }'
+    ```
+  request: |-
+    **Запрос**
+    ```json
+    {
+      "map_id": 0,
+      "position": {"x": 80, "y": 0, "z": 80},
+      "blueprint": {
+        "width": 3,
+        "height": 2,
+        "floors": [
+          {"def_name": "Concrete", "rel_x": 1, "rel_z": 1}
+        ],
+        "buildings": [
+          {"def_name": "Wall", "stuff_def_name": "WoodLog", "rel_x": 0, "rel_z": 0, "rotation": 0}
+        ]
+      }
     }
     ```
   response: |-
-    **Response:**
+    **Ответ**
     ```json
     {
-        "success":true,
-        "errors":[],
-        "warnings":[],
-        "timestamp":"2025-12-31T12:18:40.2019606Z"
+      "success": true,
+      "errors": [],
+      "warnings": [],
+      "timestamp": "2026-12-15T10:00:00Z"
     }
     ```
   method: POST

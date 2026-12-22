@@ -33,6 +33,11 @@ namespace RIMAPI.Controllers
         }
 
         [Post("/api/v1/builder/blueprint")]
+        [EndpointMetadata("Place floor and building blueprints for colonists to construct.",
+            Notes = "JSON body requires map_id, position and a blueprint with floors or buildings. " +
+                "Checks placement on the game thread, floors first. Success confirms blueprint placement only. " +
+                "Read warnings for skipped entries. 400 for invalid input, 404 for an unknown map, " +
+                "409 if the game is unavailable or no entries can be placed.")]
         public async Task PlaceBlueprints(RimApiContext context)
         {
             var body = await context.Request.ReadBodyAsync<PasteAreaRequestDto>();

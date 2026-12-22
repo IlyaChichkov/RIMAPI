@@ -32,6 +32,8 @@
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/Docs/DocumentationService.cs" Link="DocumentationService.cs" />
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/BaseControllers/DocumentationController.cs" Link="DocumentationController.cs" />
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Models/BuildingDto.cs" Link="BuildingDto.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Models/BuilderDtos.cs" Link="BuilderDtos.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Services/World/BuilderService/BlueprintPlacement.cs" Link="BlueprintPlacement.cs" />
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Models/Common/PositionDto.cs" Link="PositionDto.cs" />
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/HttpContext/CorsUtil.cs" Link="CorsUtil.cs" />
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/Routing/Router.cs" Link="Router.cs" />

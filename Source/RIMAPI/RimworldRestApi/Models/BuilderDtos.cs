@@ -12,7 +12,10 @@ namespace RIMAPI.Models
 
     public class PasteAreaRequestDto
     {
-        public int MapId { get; set; }
+        // Map 0 is valid. Keep the public int contract while distinguishing an omitted ID.
+        private int? _mapId;
+        public int MapId { get => _mapId.GetValueOrDefault(); set => _mapId = value; }
+        internal bool HasMapId => _mapId.HasValue;
         public PositionDto Position { get; set; } // This will be the bottom-left corner
         public BlueprintDto Blueprint { get; set; }
         public bool ClearObstacles { get; set; } = true; // Destroy existing things before pasting
