@@ -1,0 +1,15 @@
+info:
+  name: Order Gravship Pilot
+  type: http
+  seq: 30
+
+http:
+  method: POST
+  url: "{{baseURL}}/api/v1/map/gravship/pilot?map_id=0&pawn_id=10"
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

@@ -27,5 +27,19 @@ namespace RIMAPI.Controllers
             var result = _gravshipService.GetStatus(mapId);
             await context.SendJsonResponse(result);
         }
+
+        [Post("/api/v1/map/gravship/pilot")]
+        [EndpointMetadata("Order a colonist to use a gravship pilot console.",
+            Notes = "Requires integer query parameters map_id and pawn_id on the selected Odyssey map. " +
+                "Success acknowledges the pilot job only. Run time for the pawn to reach the console and open the launch dialog. " +
+                "The player still chooses the crew and destination. No automatic unpause or launch. " +
+                "400 for invalid parameters, 404 for a missing map, ship or colonist, 409 if the order is currently unavailable.")]
+        public async Task OrderPilot(RimApiContext context)
+        {
+            var mapId = RequestParser.GetMapId(context);
+            var pawnId = RequestParser.GetIntParameter(context, "pawn_id");
+            var result = _gravshipService.OrderPilot(mapId, pawnId);
+            await context.SendJsonResponse(result);
+        }
     }
 }

@@ -64,3 +64,35 @@ desc: Inspect the player's Odyssey gravship on a local map.
       "timestamp": "2026-12-15T10:00:00Z"
     }
     ```
+/api/v1/map/gravship/pilot:
+  desc: |-
+    Order a spawned free colonist to use a linked pilot console on the selected map.
+    Supply integer query parameters `map_id` and `pawn_id` from `GET /api/v1/map/gravship`.
+
+    Success means the game accepted the job. The current time speed stays unchanged.
+    Let the game run until the pilot reaches the console and opens the launch dialog.
+    The player still chooses the crew and destination. Avoid repeating the order while the pilot walks.
+
+    Missing or malformed parameters return 400. An unknown map, missing ship or missing
+    colonist returns 404. A blocked order returns 409, including when Odyssey is inactive,
+    another pilot is at work, the engine is cooling down or a dialog blocks control.
+  method: POST
+  tags:
+  - Map
+  - Odyssey
+  curl: |-
+    **Example**
+    ```bash
+    curl -X POST 'http://localhost:8765/api/v1/map/gravship/pilot?map_id=7&pawn_id=10'
+    ```
+  request: ''
+  response: |-
+    **Response**
+    ```json
+    {
+      "success": true,
+      "errors": [],
+      "warnings": [],
+      "timestamp": "2026-12-15T10:01:00Z"
+    }
+    ```

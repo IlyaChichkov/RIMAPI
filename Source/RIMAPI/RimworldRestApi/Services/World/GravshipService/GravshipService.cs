@@ -6,28 +6,67 @@ using RIMAPI.Helpers;
 using RIMAPI.Models;
 using RimWorld;
 using Verse;
+using Verse.AI;
 
 namespace RIMAPI.Services
 {
     public class GravshipService : IGravshipService
     {
-        public ApiResult<GravshipStatusDto> GetStatus(int mapId)
+        private static ApiResult FindShip(int mapId, out Building_GravEngine engine)
         {
+            engine = null;
             if (!ModsConfig.OdysseyActive)
-                return ApiResult<GravshipStatusDto>.Fail("Odyssey is not active.", HttpStatusCode.Conflict);
+                return ApiResult.Fail("Odyssey is not active.", HttpStatusCode.Conflict);
             if (LongEventHandler.AnyEventNowOrWaiting || Current.ProgramState != ProgramState.Playing ||
                 Current.Game == null || WorldComponent_GravshipController.CutsceneInProgress)
-                return ApiResult<GravshipStatusDto>.Fail("A stable playing game is required.", HttpStatusCode.Conflict);
+                return ApiResult.Fail("A stable playing game is required.", HttpStatusCode.Conflict);
 
             var map = MapHelper.GetMapByID(mapId);
             if (map == null)
-                return ApiResult<GravshipStatusDto>.NotFound($"Map not found: {mapId}");
+                return ApiResult.NotFound($"Map not found: {mapId}");
 
             // The engine utility can also return a minified engine. Only a placed player ship has a manifest.
-            var engine = map.listerBuildings.allBuildingsColonist.OfType<Building_GravEngine>().FirstOrDefault();
-            if (engine == null)
-                return ApiResult<GravshipStatusDto>.NotFound($"No player gravship on map {mapId}.");
+            engine = map.listerBuildings.allBuildingsColonist.OfType<Building_GravEngine>().FirstOrDefault();
+            return engine == null ? ApiResult.NotFound($"No player gravship on map {mapId}.") : null;
+        }
 
+        public ApiResult OrderPilot(int mapId, int pawnId)
+        {
+            var invalid = FindShip(mapId, out var engine);
+            if (invalid != null) return invalid;
+            if (engine.Map != Find.CurrentMap || !Current.Game.PlayerHasControl || Find.TickManager.ForcePaused ||
+                Find.TilePicker.Active)
+                return ApiResult.Fail("Select the ship map and close blocking dialogs first.", HttpStatusCode.Conflict);
+
+            var colonists = engine.Map.mapPawns.FreeColonistsSpawned;
+            var pawn = colonists.FirstOrDefault(p => p.thingIDNumber == pawnId);
+            if (pawn == null)
+                return ApiResult.NotFound($"No spawned free colonist {pawnId} on map {mapId}.");
+            if (colonists.Any(p => p.CurJobDef == JobDefOf.PilotConsole))
+                return ApiResult.Fail("A pilot is already using a console.", HttpStatusCode.Conflict);
+            if (!pawn.IsColonistPlayerControlled || pawn.Downed || pawn.Drafted || !pawn.jobs.IsCurrentJobPlayerInterruptible())
+                return ApiResult.Fail("The colonist is unavailable for piloting.", HttpStatusCode.Conflict);
+
+            // Let the game check skill, reachability and launch restrictions through its own pilot option.
+            var console = engine.GravshipComponents.OfType<CompPilotConsole>()
+                .FirstOrDefault(c => c.CanUseNow().Accepted && pawn.CanReserve(c.parent) &&
+                    c.CompFloatMenuOptions(pawn).Any(option => !option.Disabled && option.action != null));
+            if (console == null)
+                return ApiResult.Fail("No available pilot console for this colonist.", HttpStatusCode.Conflict);
+
+            var job = JobMaker.MakeJob(JobDefOf.PilotConsole, console.parent);
+            return pawn.jobs.TryTakeOrderedJob(job)
+                ? ApiResult.Ok()
+                : ApiResult.Fail("The game rejected the pilot job.", HttpStatusCode.Conflict);
+        }
+
+        public ApiResult<GravshipStatusDto> GetStatus(int mapId)
+        {
+            var invalid = FindShip(mapId, out var engine);
+            if (invalid != null)
+                return ApiResult<GravshipStatusDto>.Fail(invalid.Errors[0], invalid.StatusCode, invalid.ErrorCode);
+
+            var map = engine.Map;
             int tick = Find.TickManager.TicksGame;
             var consoles = engine.GravshipComponents.OfType<CompPilotConsole>().ToList();
             var cells = engine.ValidSubstructure;
