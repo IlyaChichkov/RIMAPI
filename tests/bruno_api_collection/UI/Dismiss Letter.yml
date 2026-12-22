@@ -1,0 +1,19 @@
+info:
+  name: Dismiss Letter
+  type: http
+  seq: 5
+
+http:
+  method: POST
+  url: "{{baseURL}}/api/v1/ui/letter/dismiss?letter_id=7"
+  params:
+    - name: letter_id
+      value: "7"
+      type: query
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

@@ -1,6 +1,9 @@
 # Changelog
 ## [Unreleased]
 
+### Added
+- `GET /api/v1/ui/letters` lists pending letters. `POST /api/v1/ui/letter/dismiss` acknowledges one standard notification and preserves quest choices.
+
 ## v2.0.0 - 2026-12-11
 
 ### Breaking

@@ -1,0 +1,60 @@
+title: '### :material-email-outline: Letter Controller'
+desc: Read and dismiss colony letters.
+/api/v1/ui/letters:
+  desc: |-
+    Lists pending letters in stack order without opening them. An empty stack returns `[]`.
+    The optional `text` field can contain RimWorld rich text.
+    Returns HTTP 409 while loading or outside a running game.
+  curl: |-
+    **Example request**
+    ```bash
+    curl --request GET \
+    --url http://localhost:8765/api/v1/ui/letters
+    ```
+  request: ''
+  response: |-
+    **Response**
+    ```json
+    {
+        "success": true,
+        "data": [
+            {
+                "letter_id": 7,
+                "def_name": "NeutralEvent",
+                "label": "Visitors",
+                "text": "A group of visitors has arrived.",
+                "arrival_tick": 23212,
+                "can_dismiss": true
+            }
+        ],
+        "errors": [],
+        "warnings": [],
+        "timestamp": "2026-12-15T09:00:00.000000Z"
+    }
+    ```
+  method: GET
+/api/v1/ui/letter/dismiss:
+  desc: |-
+    Pass the integer `letter_id` from the current list. No request body is required.
+    Only standard, untimed letters without a quest are eligible. Check `can_dismiss` first.
+    Success confirms that the letter left the pending stack. Game time and quest decisions stay unchanged.
+    Returns 400 for a missing or malformed ID, 404 for a letter no longer pending,
+    and 409 if the game or letter currently prevents dismissal.
+  curl: |-
+    **Example request**
+    ```bash
+    curl --request POST \
+    --url http://localhost:8765/api/v1/ui/letter/dismiss?letter_id=7
+    ```
+  request: ''
+  response: |-
+    **Response**
+    ```json
+    {
+        "success": true,
+        "errors": [],
+        "warnings": [],
+        "timestamp": "2026-12-15T09:00:00.000000Z"
+    }
+    ```
+  method: POST

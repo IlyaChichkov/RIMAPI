@@ -15,6 +15,9 @@
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/GameCompletionWaiter.cs" Link="GameCompletionWaiter.cs" />
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Core/Debug/GameLogBuffer.cs" Link="GameLogBuffer.cs" />
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Models/Diagnostics/GameLogDto.cs" Link="GameLogDto.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Models/UI/LetterDto.cs" Link="LetterDto.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Controllers/Client/LetterController.cs" Link="LetterController.cs" />
+    <Compile Include="../../Source/RIMAPI/RimworldRestApi/Services/Client/LetterService/ILetterService.cs" Link="ILetterService.cs" />
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Services/System/GameLogService/IGameLogService.cs" Link="IGameLogService.cs" />
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Services/System/GameLogService/GameLogService.cs" Link="GameLogService.cs" />
     <Compile Include="../../Source/RIMAPI/RimworldRestApi/Controllers/System/GameLogController.cs" Link="GameLogController.cs" />
