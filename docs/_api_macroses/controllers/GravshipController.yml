@@ -1,0 +1,66 @@
+title: '### :material-rocket-launch: Gravship'
+desc: Inspect the player's Odyssey gravship on a local map.
+/api/v1/map/gravship:
+  desc: |-
+    Pass an integer `map_id` from `GET /api/v1/maps`. The response describes the player's
+    placed grav engine on that map at the current game tick. Orbital maps are supported.
+
+    * `fuel` and `fuel_capacity` measure the tanks. Spare chemfuel on shelves counts as cargo.
+    * `max_launch_distance` is the engine's base range. Fuel and the destination layer affect actual reach.
+    * `cooldown_ticks_remaining` counts game ticks. `can_use_pilot_console` checks whether
+      any linked pilot console is usable. A destination can still be out of range.
+    * `colonists` lists spawned free colonists on the map. `is_onboard` reports whether
+      each pawn is standing on valid substructure connected to the engine.
+    * `cargo` totals visible item stacks on that substructure by `def_name`, including
+      shelf contents. It excludes inventories, carried items and items inside containers.
+
+    This read leaves the simulation unchanged. A missing or malformed `map_id` returns
+    HTTP 400. An unknown map or a map with no placed player ship returns 404.
+    Inactive Odyssey, no playing game, loading and flight cutscenes return 409.
+  method: GET
+  tags:
+  - Map
+  - Odyssey
+  curl: |-
+    **Example**
+    ```bash
+    curl 'http://localhost:8765/api/v1/map/gravship?map_id=7'
+    ```
+  request: ''
+  response: |-
+    **Response**
+    ```json
+    {
+      "success": true,
+      "data": {
+        "map_id": 7,
+        "game_tick": 15000,
+        "engine_id": 183,
+        "fuel": 400,
+        "fuel_capacity": 500,
+        "max_launch_distance": 20,
+        "cooldown_ticks_remaining": 200,
+        "has_pilot_console": true,
+        "can_use_pilot_console": false,
+        "colonists": [
+          {
+            "pawn_id": 10,
+            "is_onboard": false
+          },
+          {
+            "pawn_id": 11,
+            "is_onboard": true
+          }
+        ],
+        "cargo": [
+          {
+            "def_name": "Steel",
+            "count": 75
+          }
+        ]
+      },
+      "errors": [],
+      "warnings": [],
+      "timestamp": "2026-12-15T10:00:00Z"
+    }
+    ```
